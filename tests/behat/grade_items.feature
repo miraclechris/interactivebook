@@ -24,10 +24,10 @@ Feature: SPIKE: a book's quiz grade items work in the gradebook
       | book         | name           | grademax |
       | Cell biology | Cells quiz     | 10       |
       | Cell biology | Membranes quiz | 20       |
-    And the following "grade grades" exist:
-      | gradeitem      | user     | grade |
-      | Cells quiz     | student1 | 7     |
-      | Membranes quiz | student1 | 15    |
+    And the following "mod_interactivebook > grades" exist:
+      | book         | item           | user     | grade |
+      | Cell biology | Cells quiz     | student1 | 7     |
+      | Cell biology | Membranes quiz | student1 | 15    |
 
   Scenario: The quiz items appear in gradebook setup, the grader report and the user report
     When I am on the "Course 1" "grades > gradebook setup" page logged in as "teacher1"

@@ -169,4 +169,25 @@ class mod_interactivebook_generator extends testing_module_generator {
             (float) ($record->grademax ?? 10)
         );
     }
+
+    /**
+     * Saves one learner's grade for a book quiz item, found by its name.
+     *
+     * @param array|stdClass $record Needs bookid, item (the item name), userid and grade.
+     * @return void
+     */
+    public function create_grade($record): void {
+        global $DB;
+
+        $record = (object) (array) $record;
+        $book = $DB->get_record('interactivebook', ['id' => $record->bookid], '*', MUST_EXIST);
+        $gradeitems = new \mod_interactivebook\local\gradeitems($book);
+        foreach ($gradeitems->get_all() as $item) {
+            if ($item->itemname === $record->item) {
+                $gradeitems->set_grades((int) $item->itemnumber, [$record->userid => (float) $record->grade]);
+                return;
+            }
+        }
+        throw new coding_exception('No grade item called ' . $record->item);
+    }
 }
