@@ -1,0 +1,127 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Library of functions Moodle core calls for mod_interactivebook.
+ *
+ * Keep this file small: core requires these callbacks to live here, but any
+ * real logic belongs in autoloaded classes under classes/.
+ *
+ * @package    mod_interactivebook
+ * @copyright  2026 miraclechris
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/**
+ * Declares which Moodle features this activity supports.
+ *
+ * @param string $feature A FEATURE_xx constant.
+ * @return mixed True or false for most features, a value for some, null if unknown.
+ */
+function interactivebook_supports($feature) {
+    switch ($feature) {
+        case FEATURE_MOD_INTRO:
+        case FEATURE_SHOW_DESCRIPTION:
+        case FEATURE_BACKUP_MOODLE2:
+        case FEATURE_COMPLETION_TRACKS_VIEWS:
+            return true;
+        case FEATURE_GRADE_HAS_GRADE:
+        case FEATURE_GRADE_OUTCOMES:
+        case FEATURE_GROUPS:
+        case FEATURE_GROUPINGS:
+            return false;
+        case FEATURE_MOD_PURPOSE:
+            return MOD_PURPOSE_INTERACTIVECONTENT;
+        default:
+            return null;
+    }
+}
+
+/**
+ * Creates a new interactive book instance.
+ *
+ * @param stdClass $data Form data from mod_form.php.
+ * @param mod_interactivebook_mod_form|null $mform The form, unused for now.
+ * @return int The id of the new instance.
+ */
+function interactivebook_add_instance(stdClass $data, $mform = null): int {
+    global $DB;
+
+    $data->timecreated = time();
+    $data->timemodified = $data->timecreated;
+
+    return $DB->insert_record('interactivebook', $data);
+}
+
+/**
+ * Updates an existing interactive book instance.
+ *
+ * @param stdClass $data Form data from mod_form.php.
+ * @param mod_interactivebook_mod_form|null $mform The form, unused for now.
+ * @return bool True on success.
+ */
+function interactivebook_update_instance(stdClass $data, $mform = null): bool {
+    global $DB;
+
+    $data->id = $data->instance;
+    $data->timemodified = time();
+
+    return $DB->update_record('interactivebook', $data);
+}
+
+/**
+ * Deletes an interactive book instance and everything that belongs to it.
+ *
+ * @param int $id The instance id.
+ * @return bool True on success, false if the instance does not exist.
+ */
+function interactivebook_delete_instance($id): bool {
+    global $DB;
+
+    if (!$DB->record_exists('interactivebook', ['id' => $id])) {
+        return false;
+    }
+
+    $DB->delete_records('interactivebook', ['id' => $id]);
+
+    return true;
+}
+
+/**
+ * Records that the activity was viewed: triggers the event and updates completion.
+ *
+ * @param stdClass $book The interactivebook record.
+ * @param stdClass $course The course record.
+ * @param cm_info|stdClass $cm The course module.
+ * @param context_module $context The module context.
+ * @return void
+ */
+function interactivebook_view(stdClass $book, stdClass $course, $cm, context_module $context): void {
+    global $CFG;
+    require_once($CFG->libdir . '/completionlib.php');
+
+    $event = \mod_interactivebook\event\course_module_viewed::create([
+        'context' => $context,
+        'objectid' => $book->id,
+    ]);
+    $event->add_record_snapshot('course_modules', $cm);
+    $event->add_record_snapshot('course', $course);
+    $event->add_record_snapshot('interactivebook', $book);
+    $event->trigger();
+
+    $completion = new completion_info($course);
+    $completion->set_module_viewed($cm);
+}
