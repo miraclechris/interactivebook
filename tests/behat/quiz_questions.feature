@@ -60,7 +60,7 @@ Feature: Add a quiz with questions from the question bank to a chapter
     And I am on the "Cell biology" "interactivebook activity" page logged in as teacher1
     And I turn editing mode on
     When I click on "Edit questions" "link"
-    And I apply question bank filter "Keyword" with value "Membrane"
+    And I apply question bank filter "Question name" with value "Membrane"
     Then I should see "Membrane role" in the "#questionscontainer" "css_element"
     And I should not see "Cell parts" in the "#questionscontainer" "css_element"
     And I click on "Select" "checkbox" in the "Membrane role" "table_row"
