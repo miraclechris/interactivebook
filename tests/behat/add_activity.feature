@@ -10,8 +10,8 @@ Feature: Add an interactive book to a course
       | teacher1 | Terry     | Teacher  | teacher1@example.com |
       | student1 | Sam       | Student  | student1@example.com |
     And the following "courses" exist:
-      | fullname | shortname |
-      | Course 1 | C1        |
+      | fullname | shortname | enablecompletion | showcompletionconditions |
+      | Course 1 | C1        | 1                | 1                        |
     And the following "course enrolments" exist:
       | user     | course | role           |
       | teacher1 | C1     | editingteacher |
@@ -22,6 +22,7 @@ Feature: Add an interactive book to a course
     When I add an "interactivebook" activity to course "Course 1" section "1" and I fill the form with:
       | Name        | Cell biology            |
       | Description | Read chapter one first. |
+    And I am on the "Cell biology" "interactivebook activity" page
     Then I should see "Cell biology"
     And I should see "This book has no chapters yet."
 

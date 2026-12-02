@@ -24,6 +24,8 @@ namespace mod_interactivebook;
  * @copyright  2026 miraclechris
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\backup_interactivebook_activity_structure_step::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_interactivebook_activity_structure_step::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Duplicating the activity (a backup and restore) copies its settings.

@@ -24,6 +24,11 @@ namespace mod_interactivebook;
  * @copyright  2026 miraclechris
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversFunction('interactivebook_supports')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('interactivebook_add_instance')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('interactivebook_update_instance')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('interactivebook_delete_instance')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('interactivebook_view')]
 final class lib_test extends \advanced_testcase {
     /**
      * Loads lib.php, which core does not autoload.
