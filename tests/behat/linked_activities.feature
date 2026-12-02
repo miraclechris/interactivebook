@@ -1,4 +1,4 @@
-@mod @mod_interactivebook
+@mod @mod_interactivebook @javascript
 Feature: Link other activities from the chapters of an interactive book
   In order to send learners to work that lives in another activity, such as a Turnitin assignment
   As a teacher
