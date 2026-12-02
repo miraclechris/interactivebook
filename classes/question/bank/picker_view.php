@@ -38,9 +38,6 @@ class picker_view extends \core_question\local\bank\view {
     /** @var int Questions per page. */
     public const DEFAULT_PAGE_SIZE = 20;
 
-    /** @var string The component using the view. */
-    public $component = 'mod_interactivebook';
-
     /** @var int The quiz item the questions are added to. */
     protected int $itemid;
 
