@@ -42,6 +42,8 @@ class text_item_form extends \moodleform {
             $mform->addElement('hidden', $field);
             $mform->setType($field, PARAM_INT);
         }
+        $mform->addElement('hidden', 'type', \mod_interactivebook\local\items::TYPE_TEXT);
+        $mform->setType('type', PARAM_ALPHANUM);
 
         $mform->addElement(
             'editor',

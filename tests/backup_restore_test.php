@@ -28,7 +28,7 @@ namespace mod_interactivebook;
 #[\PHPUnit\Framework\Attributes\CoversClass(\restore_interactivebook_activity_structure_step::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
-     * Duplicating the activity (a backup and restore) copies its settings.
+     * Duplicating the activity (a backup and restore) copies its settings, chapters, content and files.
      */
     public function test_duplicate_module(): void {
         global $DB, $USER;
@@ -60,6 +60,7 @@ final class backup_restore_test extends \advanced_testcase {
             'content' => '<p>Cells</p><img src="' . $imageurl . '" alt="">',
             'draftitemid' => $draftid,
         ]);
+        $generator->create_h5p_item(['chapterid' => $cells->id]);
         $generator->create_chapter(['bookid' => $book->id, 'title' => 'Membranes', 'subchapter' => 1, 'hidden' => 1]);
         $cm = get_fast_modinfo($course)->get_cm($book->cmid);
 
@@ -78,11 +79,15 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertEquals(1, $chapters[1]->hidden);
         $this->assertEquals(2, $DB->count_records('interactivebook_chapters', ['bookid' => $book->id]));
 
-        $items = array_values($DB->get_records('interactivebook_items', ['chapterid' => $chapters[0]->id]));
-        $this->assertCount(1, $items);
+        $items = array_values($DB->get_records('interactivebook_items', ['chapterid' => $chapters[0]->id], 'sortorder'));
+        $this->assertCount(2, $items);
         $this->assertStringContainsString('@@PLUGINFILE@@/cell.png', $items[0]->content);
+        $this->assertSame('h5p', $items[1]->type);
         $newcontext = \context_module::instance($newcm->id);
-        $files = get_file_storage()->get_area_files($newcontext->id, 'mod_interactivebook', 'item', $items[0]->id, 'id', false);
+        $fs = get_file_storage();
+        $files = $fs->get_area_files($newcontext->id, 'mod_interactivebook', 'item', $items[0]->id, 'id', false);
         $this->assertCount(1, $files);
+        $files = $fs->get_area_files($newcontext->id, 'mod_interactivebook', 'item', $items[1]->id, 'id', false);
+        $this->assertSame(['ipsums.h5p'], array_values(array_map(fn($f) => $f->get_filename(), $files)));
     }
 }

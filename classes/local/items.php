@@ -22,7 +22,7 @@ use stdClass;
 /**
  * Reads and changes the content items inside the chapters of one interactive book.
  *
- * An item is one block of content in a chapter, such as a piece of text. Items
+ * An item is one block of content in a chapter: a piece of text or an H5P package. Items
  * are kept in order by sortorder within their chapter. Files used by an item
  * live in the "item" file area with the item id as itemid.
  *
@@ -38,6 +38,12 @@ class items {
 
     /** @var string A block of rich text. */
     public const TYPE_TEXT = 'text';
+
+    /** @var string An H5P package, shown with the core H5P player. */
+    public const TYPE_H5P = 'h5p';
+
+    /** @var string[] Every item type, used to validate input. */
+    public const TYPES = [self::TYPE_TEXT, self::TYPE_H5P];
 
     /** @var string The file area for files embedded in items. */
     public const FILEAREA = 'item';
@@ -144,25 +150,7 @@ class items {
         $this->require_chapter($chapterid);
         $now = time();
 
-        if ($id) {
-            $item = $this->get($id);
-            if ($item->chapterid != $chapterid || $item->type !== self::TYPE_TEXT) {
-                throw new \coding_exception('The item does not match the chapter or type');
-            }
-        } else {
-            $last = (int) $DB->get_field(self::TABLE, 'MAX(sortorder)', ['chapterid' => $chapterid]);
-            $item = (object) [
-                'chapterid' => $chapterid,
-                'sortorder' => $last + 1,
-                'type' => self::TYPE_TEXT,
-                'content' => '',
-                'contentformat' => FORMAT_HTML,
-                'timecreated' => $now,
-                'timemodified' => $now,
-            ];
-            // Insert first: the files need the item id.
-            $item->id = $DB->insert_record(self::TABLE, $item);
-        }
+        $item = $this->get_or_create($chapterid, self::TYPE_TEXT, $id);
 
         $formdata = file_postupdate_standard_editor(
             $formdata,
@@ -184,6 +172,99 @@ class items {
     }
 
     /**
+     * Returns the file manager options for H5P packages.
+     *
+     * @return array
+     */
+    public static function h5p_file_options(): array {
+        return [
+            'subdirs' => 0,
+            'maxfiles' => 1,
+            'maxbytes' => 0,
+            'accepted_types' => ['.h5p'],
+        ];
+    }
+
+    /**
+     * Prepares an H5P item, or a new one, for the upload form.
+     *
+     * @param int $chapterid The chapter the item belongs to.
+     * @param stdClass|null $item The item to edit, or null for a new one.
+     * @return stdClass Form data with a draft area id in "package".
+     */
+    public function prepare_h5p_form(int $chapterid, ?stdClass $item): stdClass {
+        $draftid = file_get_submitted_draft_itemid('package');
+        file_prepare_draft_area(
+            $draftid,
+            $this->context->id,
+            'mod_interactivebook',
+            self::FILEAREA,
+            $item->id ?? null,
+            self::h5p_file_options()
+        );
+        return (object) [
+            'id' => $item->id ?? 0,
+            'chapterid' => $chapterid,
+            'package' => $draftid,
+        ];
+    }
+
+    /**
+     * Saves an H5P item from the upload form, adding it at the end of the chapter if it is new.
+     *
+     * @param int $chapterid The chapter id.
+     * @param stdClass $formdata Submitted form data with the draft area id in "package".
+     * @param int $id The item id to update, or 0 to add a new item.
+     * @return stdClass The saved item.
+     */
+    public function save_h5p(int $chapterid, stdClass $formdata, int $id = 0): stdClass {
+        global $DB;
+        $this->require_chapter($chapterid);
+
+        $item = $this->get_or_create($chapterid, self::TYPE_H5P, $id);
+        $old = $this->get_h5p_file($item);
+
+        file_save_draft_area_files(
+            $formdata->package,
+            $this->context->id,
+            'mod_interactivebook',
+            self::FILEAREA,
+            $item->id,
+            self::h5p_file_options()
+        );
+
+        // If the package was replaced, drop the content core H5P deployed from the old one.
+        $new = $this->get_h5p_file($item);
+        if ($old && (!$new || $old->get_contenthash() !== $new->get_contenthash())) {
+            $this->delete_h5p_content($old);
+        }
+
+        $item->timemodified = time();
+        $DB->update_record(self::TABLE, $item);
+
+        $this->chapter_changed($chapterid);
+        return $item;
+    }
+
+    /**
+     * Returns the package file of an H5P item.
+     *
+     * @param stdClass $item The item.
+     * @return \stored_file|null The .h5p file, or null if there is none.
+     */
+    public function get_h5p_file(stdClass $item): ?\stored_file {
+        $files = get_file_storage()->get_area_files(
+            $this->context->id,
+            'mod_interactivebook',
+            self::FILEAREA,
+            $item->id,
+            'id',
+            false
+        );
+        return $files ? reset($files) : null;
+    }
+
+    /**
      * Deletes an item and its files.
      *
      * @param int $id The item id.
@@ -193,6 +274,9 @@ class items {
         global $DB;
 
         $item = $this->get($id);
+        if ($item->type === self::TYPE_H5P && ($file = $this->get_h5p_file($item))) {
+            $this->delete_h5p_content($file);
+        }
         get_file_storage()->delete_area_files($this->context->id, 'mod_interactivebook', self::FILEAREA, $item->id);
         $DB->delete_records(self::TABLE, ['id' => $item->id]);
 
@@ -210,7 +294,10 @@ class items {
         global $DB;
 
         $fs = get_file_storage();
-        foreach ($DB->get_records(self::TABLE, ['chapterid' => $chapterid], '', 'id') as $item) {
+        foreach ($DB->get_records(self::TABLE, ['chapterid' => $chapterid], '', 'id, type') as $item) {
+            if ($item->type === self::TYPE_H5P && ($file = $this->get_h5p_file($item))) {
+                $this->delete_h5p_content($file);
+            }
             $fs->delete_area_files($this->context->id, 'mod_interactivebook', self::FILEAREA, $item->id);
         }
         $DB->delete_records(self::TABLE, ['chapterid' => $chapterid]);
@@ -245,6 +332,10 @@ class items {
      * @return string
      */
     public function format(stdClass $item): string {
+        if ($item->type === self::TYPE_H5P) {
+            return $this->format_h5p($item);
+        }
+
         $content = file_rewrite_pluginfile_urls(
             $item->content,
             'pluginfile.php',
@@ -258,6 +349,89 @@ class items {
             'noclean' => true,
             'overflowdiv' => true,
         ]);
+    }
+
+    /**
+     * Returns the core H5P player for an H5P item.
+     *
+     * @param stdClass $item The item.
+     * @return string HTML: an iframe showing the package, or a notice if the package is missing.
+     */
+    protected function format_h5p(stdClass $item): string {
+        global $OUTPUT;
+
+        $file = $this->get_h5p_file($item);
+        if (!$file) {
+            return $OUTPUT->notification(get_string('h5pmissing', 'mod_interactivebook'), 'warning', false);
+        }
+
+        $url = $this->get_h5p_url($file);
+        // Show the H5P frame and copyright button; hide download and embed code, which would let
+        // learners take the content out of the book.
+        $config = (object) ['frame' => 1, 'copyright' => 1, 'export' => 0, 'embed' => 0];
+        return \core_h5p\player::display($url->out(false), $config, true, 'mod_interactivebook');
+    }
+
+    /**
+     * Returns the pluginfile URL of an H5P package.
+     *
+     * @param \stored_file $file The package.
+     * @return \moodle_url
+     */
+    protected function get_h5p_url(\stored_file $file): \moodle_url {
+        return \moodle_url::make_pluginfile_url(
+            $file->get_contextid(),
+            $file->get_component(),
+            $file->get_filearea(),
+            $file->get_itemid(),
+            $file->get_filepath(),
+            $file->get_filename()
+        );
+    }
+
+    /**
+     * Deletes the content core H5P deployed from a package, so the h5p tables do not keep orphans.
+     *
+     * @param \stored_file $file The package.
+     * @return void
+     */
+    protected function delete_h5p_content(\stored_file $file): void {
+        \core_h5p\api::delete_content_from_pluginfile_url($this->get_h5p_url($file)->out(false), new \core_h5p\factory());
+    }
+
+    /**
+     * Returns an existing item to update, or inserts a new empty one at the end of the chapter.
+     *
+     * @param int $chapterid The chapter id.
+     * @param string $type The item type.
+     * @param int $id The item id, or 0 for a new item.
+     * @return stdClass The item.
+     */
+    protected function get_or_create(int $chapterid, string $type, int $id): stdClass {
+        global $DB;
+
+        if ($id) {
+            $item = $this->get($id);
+            if ($item->chapterid != $chapterid || $item->type !== $type) {
+                throw new \coding_exception('The item does not match the chapter or type');
+            }
+            return $item;
+        }
+
+        $now = time();
+        $last = (int) $DB->get_field(self::TABLE, 'MAX(sortorder)', ['chapterid' => $chapterid]);
+        $item = (object) [
+            'chapterid' => $chapterid,
+            'sortorder' => $last + 1,
+            'type' => $type,
+            'content' => '',
+            'contentformat' => FORMAT_HTML,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ];
+        // Insert first: the files need the item id.
+        $item->id = $DB->insert_record(self::TABLE, $item);
+        return $item;
     }
 
     /**

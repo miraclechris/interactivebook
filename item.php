@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Adds or edits a block of text in a chapter.
+ * Adds or edits a content item in a chapter: a block of text or an H5P package.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -24,13 +24,19 @@
 
 require(__DIR__ . '/../../config.php');
 
+use mod_interactivebook\form\h5p_item_form;
 use mod_interactivebook\form\text_item_form;
 use mod_interactivebook\local\chapters;
 use mod_interactivebook\local\items;
 
 $cmid = required_param('cmid', PARAM_INT);           // Course module id.
-$chapterid = required_param('chapterid', PARAM_INT); // Chapter the text belongs to.
-$id = optional_param('id', 0, PARAM_INT);            // Item id, or 0 to add text.
+$chapterid = required_param('chapterid', PARAM_INT); // Chapter the item belongs to.
+$id = optional_param('id', 0, PARAM_INT);            // Item id, or 0 to add an item.
+$type = optional_param('type', items::TYPE_TEXT, PARAM_ALPHANUM); // Item type when adding.
+
+if (!in_array($type, items::TYPES, true)) {
+    throw new moodle_exception('invaliditem', 'mod_interactivebook');
+}
 
 [$course, $cm] = get_course_and_cm_from_cmid($cmid, 'interactivebook');
 $book = $DB->get_record('interactivebook', ['id' => $cm->instance], '*', MUST_EXIST);
@@ -43,30 +49,49 @@ require_capability('mod/interactivebook:edit', $context);
 $chapter = (new chapters($book, $context))->get($chapterid);
 $manager = new items($book, $context);
 $item = $id ? $manager->get($id) : null;
-if ($item && ($item->chapterid != $chapter->id || $item->type !== items::TYPE_TEXT)) {
-    throw new moodle_exception('invaliditem', 'mod_interactivebook');
+if ($item) {
+    if ($item->chapterid != $chapter->id) {
+        throw new moodle_exception('invaliditem', 'mod_interactivebook');
+    }
+    $type = $item->type;
 }
 
-$PAGE->set_url('/mod/interactivebook/item.php', ['cmid' => $cm->id, 'chapterid' => $chapter->id, 'id' => $id]);
+$PAGE->set_url('/mod/interactivebook/item.php', [
+    'cmid' => $cm->id,
+    'chapterid' => $chapter->id,
+    'id' => $id,
+    'type' => $type,
+]);
 $PAGE->set_title(format_string($book->name));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->activityheader->disable();
 
 $returnurl = new moodle_url('/mod/interactivebook/view.php', ['id' => $cm->id, 'chapterid' => $chapter->id]);
 
-$form = new text_item_form($PAGE->url, ['editoroptions' => items::editor_options($context)]);
-$data = $manager->prepare_text_form($chapter->id, $item);
+if ($type === items::TYPE_H5P) {
+    $form = new h5p_item_form($PAGE->url);
+    $data = $manager->prepare_h5p_form($chapter->id, $item);
+    $heading = get_string($item ? 'edith5p' : 'addh5p', 'mod_interactivebook');
+} else {
+    $form = new text_item_form($PAGE->url, ['editoroptions' => items::editor_options($context)]);
+    $data = $manager->prepare_text_form($chapter->id, $item);
+    $heading = get_string($item ? 'edittext' : 'addtext', 'mod_interactivebook');
+}
 $data->cmid = $cm->id;
+$data->type = $type;
 $form->set_data($data);
 
 if ($form->is_cancelled()) {
     redirect($returnurl);
 } else if ($formdata = $form->get_data()) {
-    $manager->save_text($chapter->id, $formdata, $id);
+    if ($type === items::TYPE_H5P) {
+        $manager->save_h5p($chapter->id, $formdata, $id);
+    } else {
+        $manager->save_text($chapter->id, $formdata, $id);
+    }
     redirect($returnurl);
 }
 
-$heading = $item ? get_string('edittext', 'mod_interactivebook') : get_string('addtext', 'mod_interactivebook');
 $PAGE->navbar->add(format_string($chapter->title), $returnurl);
 $PAGE->navbar->add($heading);
 

@@ -122,10 +122,13 @@ class view_page implements renderable, templatable {
                 $data['items'][] = $entry;
             }
             $data['hasitems'] = !empty($data['items']);
-            $data['addtexturl'] = (new moodle_url('/mod/interactivebook/item.php', [
+            $additem = fn(string $type) => (new moodle_url('/mod/interactivebook/item.php', [
                 'cmid' => $this->cm->id,
                 'chapterid' => $currentid,
+                'type' => $type,
             ]))->out(false);
+            $data['addtexturl'] = $additem('text');
+            $data['addh5purl'] = $additem('h5p');
         }
 
         return $data;
@@ -231,7 +234,7 @@ class view_page implements renderable, templatable {
                     'id' => $item->id,
                 ]))->out(false),
                 'icon' => 't/edit',
-                'label' => get_string('edittext', 'mod_interactivebook'),
+                'label' => get_string($item->type === 'h5p' ? 'edith5p' : 'edittext', 'mod_interactivebook'),
             ],
             [
                 'url' => $action('moveup')->out(false),
