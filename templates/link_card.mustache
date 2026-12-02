@@ -1,0 +1,82 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_interactivebook/link_card
+
+    A card in a chapter for a linked activity, with the current user's status.
+
+    Context variables required for this template:
+    * name - Activity name, already formatted.
+    * type - Activity type, such as Assignment.
+    * iconurl - Activity icon URL.
+    * purpose - Activity purpose, used for the icon colour.
+    * url - Activity URL, or null if the user cannot open it.
+    * hidden - True if the activity is hidden from learners (only editors see the card then).
+    * restriction - Why the activity is not available yet (HTML), or null.
+    * hasdates, dates - Activity dates: label, date.
+    * status - Completion status: label, style. Null if completion is not tracked.
+
+    Example context (json):
+    {
+        "name": "Essay: cell structure",
+        "type": "Assignment",
+        "iconurl": "https://example.com/assign.svg",
+        "purpose": "assessment",
+        "url": "https://example.com/mod/assign/view.php?id=4",
+        "hidden": false,
+        "restriction": null,
+        "hasdates": true,
+        "dates": [{"label": "Due:", "date": "Friday, 11 December 2026, 5:00 PM"}],
+        "status": {"label": "To do", "style": "secondary"}
+    }
+}}
+<div class="card mod_interactivebook-link mb-3">
+    <div class="card-body d-flex align-items-start">
+        <div class="activityiconcontainer {{purpose}} courseicon me-3">
+            <img class="activityicon" src="{{iconurl}}" alt="" aria-hidden="true">
+        </div>
+        <div class="flex-grow-1">
+            <div class="text-muted small">{{type}}</div>
+            <h4 class="h5 mb-1">
+                {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}
+                {{^url}}{{name}}{{/url}}
+            </h4>
+            {{#hidden}}
+            <span class="badge bg-warning text-dark">{{#str}} linkhidden, mod_interactivebook {{/str}}</span>
+            {{/hidden}}
+            {{#hasdates}}
+            <ul class="list-unstyled small mb-1">
+                {{#dates}}<li><strong>{{label}}</strong> {{date}}</li>{{/dates}}
+            </ul>
+            {{/hasdates}}
+            {{#restriction}}
+            <div class="small text-muted"><strong>{{#str}} linkrestricted, mod_interactivebook {{/str}}:</strong> {{{restriction}}}</div>
+            {{/restriction}}
+        </div>
+        {{#status}}
+        <div class="ms-3 text-end">
+            <div class="small text-muted">{{#str}} linkstatus, mod_interactivebook {{/str}}</div>
+            <span class="badge bg-{{style}}">{{label}}</span>
+        </div>
+        {{/status}}
+    </div>
+    {{#url}}
+    <div class="card-footer bg-transparent">
+        <a class="btn btn-primary btn-sm" href="{{url}}">{{#str}} linkopen, mod_interactivebook, {{#quote}}{{name}}{{/quote}} {{/str}}</a>
+    </div>
+    {{/url}}
+</div>

@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Adds or edits a content item in a chapter: a block of text or an H5P package.
+ * Adds or edits a content item in a chapter: a block of text, an H5P package or a linked activity.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -25,6 +25,7 @@
 require(__DIR__ . '/../../config.php');
 
 use mod_interactivebook\form\h5p_item_form;
+use mod_interactivebook\form\link_item_form;
 use mod_interactivebook\form\text_item_form;
 use mod_interactivebook\local\chapters;
 use mod_interactivebook\local\items;
@@ -72,6 +73,10 @@ if ($type === items::TYPE_H5P) {
     $form = new h5p_item_form($PAGE->url);
     $data = $manager->prepare_h5p_form($chapter->id, $item);
     $heading = get_string($item ? 'edith5p' : 'addh5p', 'mod_interactivebook');
+} else if ($type === items::TYPE_LINK) {
+    $form = new link_item_form($PAGE->url, ['activities' => $manager->get_linkable_activities()]);
+    $data = $manager->prepare_link_form($chapter->id, $item);
+    $heading = get_string($item ? 'editlink' : 'addlink', 'mod_interactivebook');
 } else {
     $form = new text_item_form($PAGE->url, ['editoroptions' => items::editor_options($context)]);
     $data = $manager->prepare_text_form($chapter->id, $item);
@@ -86,6 +91,8 @@ if ($form->is_cancelled()) {
 } else if ($formdata = $form->get_data()) {
     if ($type === items::TYPE_H5P) {
         $manager->save_h5p($chapter->id, $formdata, $id);
+    } else if ($type === items::TYPE_LINK) {
+        $manager->save_link($chapter->id, $formdata, $id);
     } else {
         $manager->save_text($chapter->id, $formdata, $id);
     }

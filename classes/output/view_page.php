@@ -129,6 +129,7 @@ class view_page implements renderable, templatable {
             ]))->out(false);
             $data['addtexturl'] = $additem('text');
             $data['addh5purl'] = $additem('h5p');
+            $data['addlinkurl'] = $additem('link');
         }
 
         return $data;
@@ -234,7 +235,7 @@ class view_page implements renderable, templatable {
                     'id' => $item->id,
                 ]))->out(false),
                 'icon' => 't/edit',
-                'label' => get_string($item->type === 'h5p' ? 'edith5p' : 'edittext', 'mod_interactivebook'),
+                'label' => get_string('edit' . $item->type, 'mod_interactivebook'),
             ],
             [
                 'url' => $action('moveup')->out(false),

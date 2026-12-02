@@ -302,4 +302,85 @@ final class items_test extends \advanced_testcase {
         $this->assertEquals(0, $DB->count_records('h5p', ['pathnamehash' => $file->get_pathnamehash()]));
         $this->assertTrue(get_file_storage()->is_area_empty($this->context->id, 'mod_interactivebook', 'item', $item->id));
     }
+
+    /**
+     * A link shows the activity and the learner's completion status, which updates when they complete it.
+     */
+    public function test_link_card_shows_status(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/completionlib.php');
+
+        $course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+        $book = $this->getDataGenerator()->create_module('interactivebook', ['course' => $course->id]);
+        $assign = $this->getDataGenerator()->create_module('assign', [
+            'course' => $course->id,
+            'name' => 'Essay: cells & membranes',
+            'completion' => COMPLETION_TRACKING_AUTOMATIC,
+            'completionview' => 1,
+        ]);
+        $chapter = $this->generator->create_chapter(['bookid' => $book->id]);
+        $item = $this->generator->create_link_item(['chapterid' => $chapter->id, 'linkcmid' => $assign->cmid]);
+        $this->assertSame(items::TYPE_LINK, $item->type);
+        $this->assertEquals($assign->cmid, $item->linkcmid);
+
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $manager = new items($book, \context_module::instance($book->cmid));
+
+        $html = $manager->format($item);
+        $this->assertStringContainsString('Essay: cells &amp; membranes', $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html);
+        $this->assertStringContainsString('/mod/assign/view.php?id=' . $assign->cmid, $html);
+        $this->assertStringContainsString(get_string('linktodo', 'mod_interactivebook'), $html);
+
+        $cm = get_fast_modinfo($course)->get_cm($assign->cmid);
+        (new \completion_info($course))->set_module_viewed($cm);
+        $html = $manager->format($item);
+        $this->assertStringContainsString(get_string('linkdone', 'mod_interactivebook'), $html);
+    }
+
+    /**
+     * Learners see nothing for a hidden or deleted activity; editors see why.
+     */
+    public function test_link_hidden_and_missing(): void {
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $this->course->id, 'visible' => 0]);
+        $chapter = $this->generator->create_chapter(['bookid' => $this->book->id]);
+        $item = $this->generator->create_link_item(['chapterid' => $chapter->id, 'linkcmid' => $assign->cmid]);
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $manager = $this->manager();
+
+        $this->assertStringContainsString(get_string('linkhidden', 'mod_interactivebook'), $manager->format($item));
+        $this->setUser($student);
+        $this->assertSame('', $manager->format($item));
+
+        $this->setAdminUser();
+        course_delete_module($assign->cmid);
+        $this->assertStringContainsString(get_string('linkmissing', 'mod_interactivebook'), $manager->format($item));
+        $this->setUser($student);
+        $this->assertSame('', $manager->format($item));
+    }
+
+    /**
+     * Only other activities in the same course can be linked.
+     */
+    public function test_link_targets_are_checked(): void {
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $this->course->id]);
+        $label = $this->getDataGenerator()->create_module('label', ['course' => $this->course->id]);
+        $othercourse = $this->getDataGenerator()->create_course();
+        $elsewhere = $this->getDataGenerator()->create_module('assign', ['course' => $othercourse->id]);
+        $chapter = $this->generator->create_chapter(['bookid' => $this->book->id]);
+        $manager = $this->manager();
+
+        $this->assertSame([(int) $assign->cmid], array_keys($manager->get_linkable_activities()));
+        $this->assertArrayNotHasKey($label->cmid, $manager->get_linkable_activities());
+
+        foreach ([$this->book->cmid, $elsewhere->cmid, $label->cmid] as $cmid) {
+            try {
+                $manager->save_link($chapter->id, (object) ['linkcmid' => $cmid]);
+                $this->fail("Activity $cmid should not be linkable");
+            } catch (\moodle_exception $e) {
+                $this->assertSame('invalidlink', $e->errorcode);
+            }
+        }
+    }
 }

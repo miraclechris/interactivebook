@@ -49,6 +49,38 @@ class restore_interactivebook_activity_task extends restore_activity_task {
     }
 
     /**
+     * Points link items at the restored copies of the activities they link to.
+     *
+     * This runs once every activity in the restore exists. A link to an activity that was
+     * not restored is kept if that activity is in the target course (as when duplicating
+     * the book), and otherwise set to 0, which shows as a missing activity.
+     *
+     * @return void
+     */
+    public function after_restore() {
+        global $DB;
+
+        $courseid = $this->get_courseid();
+        $sql = "SELECT i.id, i.linkcmid
+                  FROM {interactivebook_items} i
+                  JOIN {interactivebook_chapters} c ON c.id = i.chapterid
+                 WHERE c.bookid = :bookid AND i.type = :type AND i.linkcmid > 0";
+        $items = $DB->get_records_sql($sql, ['bookid' => $this->get_activityid(), 'type' => 'link']);
+        foreach ($items as $item) {
+            $cmid = $item->linkcmid;
+            if ($mapped = restore_dbops::get_backup_ids_record($this->get_restoreid(), 'course_module', $cmid)) {
+                $cmid = $mapped->newitemid;
+            }
+            if (!$DB->record_exists('course_modules', ['id' => $cmid, 'course' => $courseid])) {
+                $cmid = 0;
+            }
+            if ($cmid != $item->linkcmid) {
+                $DB->set_field('interactivebook_items', 'linkcmid', $cmid, ['id' => $item->id]);
+            }
+        }
+    }
+
+    /**
      * Lists the fields whose links need decoding after restore.
      *
      * @return restore_decode_content[]
