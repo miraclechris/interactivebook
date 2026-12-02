@@ -1,0 +1,6 @@
+# Local and editor files.
+.DS_Store
+.idea/
+.vscode/
+*.swp
+node_modules/
