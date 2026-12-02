@@ -25,12 +25,40 @@
 /**
  * Runs the upgrade steps between the installed version and this one.
  *
- * Every schema change after the first public release gets a step here,
- * ending with upgrade_mod_savepoint(). Until then install.xml is edited directly.
+ * Every schema change gets a step here as well as in install.xml, ending
+ * with upgrade_mod_savepoint(), so existing test sites upgrade cleanly.
  *
  * @param int $oldversion The version being upgraded from.
  * @return bool Always true.
  */
 function xmldb_interactivebook_upgrade($oldversion) {
+    global $DB;
+    $dbman = $DB->get_manager();
+
+    if ($oldversion < 2026120300) {
+        // Define table interactivebook_chapters to be created.
+        $table = new xmldb_table('interactivebook_chapters');
+
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('bookid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('sortorder', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('subchapter', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('title', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('hidden', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('bookid', XMLDB_KEY_FOREIGN, ['bookid'], 'interactivebook', ['id']);
+
+        $table->add_index('bookid-sortorder', XMLDB_INDEX_NOTUNIQUE, ['bookid', 'sortorder']);
+
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        upgrade_mod_savepoint(true, 2026120300, 'interactivebook');
+    }
+
     return true;
 }

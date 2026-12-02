@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Shows an interactive book to the learner.
+ * Shows an interactive book: its table of contents and the chapter being read.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -25,7 +25,11 @@
 require(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
-$id = required_param('id', PARAM_INT); // Course module id.
+use mod_interactivebook\local\chapters;
+use mod_interactivebook\output\view_page;
+
+$id = required_param('id', PARAM_INT);                   // Course module id.
+$chapterid = optional_param('chapterid', 0, PARAM_INT);  // Chapter to show, or 0 for the first.
 
 [$course, $cm] = get_course_and_cm_from_cmid($id, 'interactivebook');
 $book = $DB->get_record('interactivebook', ['id' => $cm->instance], '*', MUST_EXIST);
@@ -34,16 +38,38 @@ require_login($course, true, $cm);
 $context = context_module::instance($cm->id);
 require_capability('mod/interactivebook:view', $context);
 
-interactivebook_view($book, $course, $cm, $context);
-
 $PAGE->set_url('/mod/interactivebook/view.php', ['id' => $cm->id]);
-$PAGE->set_title(format_string($book->name));
+$PAGE->set_other_editing_capability('mod/interactivebook:edit');
+
+$canedit = has_capability('mod/interactivebook:edit', $context);
+$canviewhidden = has_capability('mod/interactivebook:viewhiddenchapters', $context);
+$editing = $canedit && $PAGE->user_is_editing();
+
+$manager = new chapters($book, $context);
+$visible = $manager->get_visible($canviewhidden);
+
+if ($chapterid) {
+    if (!isset($visible[$chapterid])) {
+        throw new moodle_exception('chapternotfound', 'mod_interactivebook', $PAGE->url);
+    }
+    $current = $visible[$chapterid];
+} else {
+    $current = $visible ? reset($visible) : null;
+}
+
+interactivebook_view($book, $course, $cm, $context);
+if ($current) {
+    interactivebook_chapter_view($current, $context);
+    $PAGE->set_url('/mod/interactivebook/view.php', ['id' => $cm->id, 'chapterid' => $current->id]);
+}
+
+$title = format_string($book->name);
+if ($current) {
+    $title .= ': ' . format_string($current->title);
+}
+$PAGE->set_title($title);
 $PAGE->set_heading(format_string($course->fullname));
 
 echo $OUTPUT->header();
-
-// Chapters arrive in the next milestone. Until then the page shows the
-// description, which the activity header prints for us.
-echo $OUTPUT->notification(get_string('nochapters', 'mod_interactivebook'), 'info', false);
-
+echo $OUTPUT->render(new view_page($cm, $visible, $current, $editing, $canedit));
 echo $OUTPUT->footer();

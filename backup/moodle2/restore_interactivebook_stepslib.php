@@ -35,6 +35,7 @@ class restore_interactivebook_activity_structure_step extends restore_activity_s
     protected function define_structure() {
         $paths = [
             new restore_path_element('interactivebook', '/activity/interactivebook'),
+            new restore_path_element('interactivebook_chapter', '/activity/interactivebook/chapters/chapter'),
         ];
 
         return $this->prepare_activity_structure($paths);
@@ -54,6 +55,23 @@ class restore_interactivebook_activity_structure_step extends restore_activity_s
 
         $newitemid = $DB->insert_record('interactivebook', $data);
         $this->apply_activity_instance($newitemid);
+    }
+
+    /**
+     * Inserts one restored chapter.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    protected function process_interactivebook_chapter($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $oldid = $data->id;
+        $data->bookid = $this->get_new_parentid('interactivebook');
+
+        $newitemid = $DB->insert_record('interactivebook_chapters', $data);
+        $this->set_mapping('interactivebook_chapter', $oldid, $newitemid);
     }
 
     /**

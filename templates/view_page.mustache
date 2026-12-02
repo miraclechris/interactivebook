@@ -1,0 +1,103 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_interactivebook/view_page
+
+    The reading page of an interactive book.
+
+    Context variables required for this template:
+    * haschapters - True if the user can see at least one chapter.
+    * toc - Table of contents entries: id, number, title (already formatted), url, current, hidden, subchapter, actions.
+    * chapter - The current chapter: number, title (already formatted), hidden.
+    * previous, next - Navigation links: url, title (already formatted), number.
+    * editing - True when edit controls are shown.
+    * canedit - True when the user may add chapters.
+    * addurl - URL of the add chapter form.
+
+    Example context (json):
+    {
+        "haschapters": true,
+        "toc": [
+            {"id": 1, "number": "1", "title": "Cells", "url": "#", "current": true, "hidden": false, "subchapter": false},
+            {"id": 2, "number": "1.1", "title": "Membranes", "url": "#", "current": false, "hidden": true, "subchapter": true}
+        ],
+        "chapter": {"number": "1", "title": "Cells", "hidden": false},
+        "next": {"url": "#", "title": "Membranes", "number": "1.1"},
+        "editing": false,
+        "canedit": true,
+        "addurl": "#"
+    }
+}}
+<div class="mod_interactivebook-view">
+{{#haschapters}}
+    <div class="row">
+        <nav class="col-md-4 mb-3 mod_interactivebook-toc" aria-label="{{#str}} tableofcontents, mod_interactivebook {{/str}}">
+            <h3 class="h5">{{#str}} tableofcontents, mod_interactivebook {{/str}}</h3>
+            <ol class="list-unstyled mb-0">
+            {{#toc}}
+                <li class="d-flex align-items-start py-1{{#subchapter}} ps-3 ps-md-4{{/subchapter}}" data-chapterid="{{id}}">
+                    {{#current}}
+                    <strong class="flex-grow-1" aria-current="page">{{number}}. {{{title}}}</strong>
+                    {{/current}}
+                    {{^current}}
+                    <a class="flex-grow-1{{#hidden}} dimmed_text{{/hidden}}" href="{{url}}">{{number}}. {{{title}}}</a>
+                    {{/current}}
+                    {{#hidden}}<span class="badge bg-secondary text-dark ms-1">{{#str}} hidden, mod_interactivebook {{/str}}</span>{{/hidden}}
+                    {{#hasactions}}
+                    <span class="mod_interactivebook-actions text-nowrap ms-2">
+                    {{#actions}}
+                        <a href="{{url}}" title="{{label}}" aria-label="{{label}}">{{#pix}} {{icon}}, core {{/pix}}</a>
+                    {{/actions}}
+                    </span>
+                    {{/hasactions}}
+                </li>
+            {{/toc}}
+            </ol>
+            {{#editing}}
+            <a class="btn btn-secondary btn-sm mt-3" href="{{addurl}}">{{#str}} addchapter, mod_interactivebook {{/str}}</a>
+            {{/editing}}
+        </nav>
+        <div class="col-md-8">
+        {{#chapter}}
+            <h3 class="mod_interactivebook-chaptertitle">{{number}}. {{{title}}}</h3>
+            {{#hidden}}
+            <div class="alert alert-info">{{#str}} chapterhiddeninfo, mod_interactivebook {{/str}}</div>
+            {{/hidden}}
+            <p class="text-muted">{{#str}} chapternocontent, mod_interactivebook {{/str}}</p>
+        {{/chapter}}
+            <nav class="d-flex justify-content-between mt-4" aria-label="{{#str}} chapternavigation, mod_interactivebook {{/str}}">
+                <div>
+                {{#previous}}
+                    <a class="btn btn-secondary" href="{{url}}">{{#str}} previouschapterx, mod_interactivebook, {{number}} {{/str}}</a>
+                {{/previous}}
+                </div>
+                <div>
+                {{#next}}
+                    <a class="btn btn-primary" href="{{url}}">{{#str}} nextchapterx, mod_interactivebook, {{number}} {{/str}}</a>
+                {{/next}}
+                </div>
+            </nav>
+        </div>
+    </div>
+{{/haschapters}}
+{{^haschapters}}
+    <div class="alert alert-info">{{#str}} nochapters, mod_interactivebook {{/str}}</div>
+    {{#canedit}}
+    <a class="btn btn-primary" href="{{addurl}}">{{#str}} addfirstchapter, mod_interactivebook {{/str}}</a>
+    {{/canedit}}
+{{/haschapters}}
+</div>

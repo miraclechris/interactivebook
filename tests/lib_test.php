@@ -66,8 +66,12 @@ final class lib_test extends \advanced_testcase {
         $this->assertTrue(interactivebook_update_instance($data));
         $this->assertSame('Organic chemistry', $DB->get_field('interactivebook', 'name', ['id' => $book->id]));
 
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_interactivebook');
+        $generator->create_chapter(['bookid' => $book->id]);
+
         course_delete_module($book->cmid);
         $this->assertFalse($DB->record_exists('interactivebook', ['id' => $book->id]));
+        $this->assertFalse($DB->record_exists('interactivebook_chapters', ['bookid' => $book->id]));
     }
 
     /**
