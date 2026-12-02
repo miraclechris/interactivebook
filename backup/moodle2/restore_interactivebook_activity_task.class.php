@@ -56,6 +56,7 @@ class restore_interactivebook_activity_task extends restore_activity_task {
     public static function define_decode_contents() {
         return [
             new restore_decode_content('interactivebook', ['intro'], 'interactivebook'),
+            new restore_decode_content('interactivebook_items', ['content'], 'interactivebook_item'),
         ];
     }
 

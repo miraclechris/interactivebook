@@ -40,6 +40,8 @@ class view_page implements renderable, templatable {
      * @param stdClass|null $current The chapter being read, or null if there are none.
      * @param bool $editing True when the user can edit and edit mode is on.
      * @param bool $canedit True when the user can edit, even if edit mode is off.
+     * @param stdClass[] $items Items of the current chapter in order, each with id, type and
+     *     html (already formatted with format_text()).
      */
     public function __construct(
         /** @var cm_info The course module. */
@@ -52,6 +54,8 @@ class view_page implements renderable, templatable {
         protected bool $editing,
         /** @var bool Whether the user may edit. */
         protected bool $canedit,
+        /** @var stdClass[] Items of the current chapter in order, each with id, type and html. */
+        protected array $items = [],
     ) {
     }
 
@@ -107,6 +111,21 @@ class view_page implements renderable, templatable {
             if ($pos < count($ids) - 1) {
                 $data['next'] = $this->nav_link($ids[$pos + 1], $numbers);
             }
+
+            $data['items'] = [];
+            foreach ($this->items as $item) {
+                $entry = ['id' => $item->id, 'type' => $item->type, 'html' => $item->html];
+                if ($this->editing) {
+                    $entry['actions'] = $this->get_item_actions($item);
+                    $entry['hasactions'] = true;
+                }
+                $data['items'][] = $entry;
+            }
+            $data['hasitems'] = !empty($data['items']);
+            $data['addtexturl'] = (new moodle_url('/mod/interactivebook/item.php', [
+                'cmid' => $this->cm->id,
+                'chapterid' => $currentid,
+            ]))->out(false);
         }
 
         return $data;
@@ -189,5 +208,47 @@ class view_page implements renderable, templatable {
             ],
         ];
         return $actions;
+    }
+
+    /**
+     * Returns the edit controls for one content item.
+     *
+     * @param stdClass $item The item, with id and type.
+     * @return array List of controls with url, icon and label.
+     */
+    protected function get_item_actions(stdClass $item): array {
+        $action = fn(string $name, bool $withsesskey = true) => new moodle_url('/mod/interactivebook/item_action.php', [
+            'cmid' => $this->cm->id,
+            'id' => $item->id,
+            'action' => $name,
+        ] + ($withsesskey ? ['sesskey' => sesskey()] : []));
+
+        return [
+            [
+                'url' => (new moodle_url('/mod/interactivebook/item.php', [
+                    'cmid' => $this->cm->id,
+                    'chapterid' => $this->current->id,
+                    'id' => $item->id,
+                ]))->out(false),
+                'icon' => 't/edit',
+                'label' => get_string('edittext', 'mod_interactivebook'),
+            ],
+            [
+                'url' => $action('moveup')->out(false),
+                'icon' => 't/up',
+                'label' => get_string('moveitemup', 'mod_interactivebook'),
+            ],
+            [
+                'url' => $action('movedown')->out(false),
+                'icon' => 't/down',
+                'label' => get_string('moveitemdown', 'mod_interactivebook'),
+            ],
+            [
+                // Delete asks for confirmation first, so it carries no sesskey.
+                'url' => $action('delete', false)->out(false),
+                'icon' => 't/delete',
+                'label' => get_string('deleteitem', 'mod_interactivebook'),
+            ],
+        ];
     }
 }

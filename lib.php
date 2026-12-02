@@ -95,6 +95,12 @@ function interactivebook_delete_instance($id): bool {
         return false;
     }
 
+    // Files are removed with the module context, so only the records need deleting here.
+    $chapterids = $DB->get_fieldset_select('interactivebook_chapters', 'id', 'bookid = ?', [$id]);
+    if ($chapterids) {
+        [$insql, $params] = $DB->get_in_or_equal($chapterids);
+        $DB->delete_records_select('interactivebook_items', "chapterid $insql", $params);
+    }
     $DB->delete_records('interactivebook_chapters', ['bookid' => $id]);
     $DB->delete_records('interactivebook', ['id' => $id]);
 
@@ -141,4 +147,56 @@ function interactivebook_chapter_view(stdClass $chapter, context_module $context
     ]);
     $event->add_record_snapshot('interactivebook_chapters', $chapter);
     $event->trigger();
+}
+
+/**
+ * Serves the files embedded in chapter content.
+ *
+ * A file is only served if the user can view the book and can see the
+ * chapter it belongs to, so files in hidden chapters stay hidden.
+ *
+ * @param stdClass $course The course record.
+ * @param cm_info|stdClass $cm The course module.
+ * @param context $context The context, which must be the module context.
+ * @param string $filearea The file area.
+ * @param array $args The remaining path: itemid, then the file path.
+ * @param bool $forcedownload Whether the file should be downloaded rather than shown.
+ * @param array $options Extra options for send_stored_file().
+ * @return bool False if the file is not found or not allowed. Otherwise the file is sent and the script ends.
+ */
+function interactivebook_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
+    global $DB;
+
+    if ($context->contextlevel != CONTEXT_MODULE || $filearea !== \mod_interactivebook\local\items::FILEAREA) {
+        return false;
+    }
+
+    require_course_login($course, true, $cm);
+    if (!has_capability('mod/interactivebook:view', $context)) {
+        return false;
+    }
+
+    $itemid = (int) array_shift($args);
+    $book = $DB->get_record('interactivebook', ['id' => $cm->instance], '*', MUST_EXIST);
+    $items = new \mod_interactivebook\local\items($book, $context);
+    try {
+        $item = $items->get($itemid);
+    } catch (dml_missing_record_exception $e) {
+        return false;
+    }
+
+    $chapters = new \mod_interactivebook\local\chapters($book, $context);
+    $visible = $chapters->get_visible(has_capability('mod/interactivebook:viewhiddenchapters', $context));
+    if (!isset($visible[$item->chapterid])) {
+        return false;
+    }
+
+    $filename = array_pop($args);
+    $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
+    $file = get_file_storage()->get_file($context->id, 'mod_interactivebook', $filearea, $itemid, $filepath, $filename);
+    if (!$file || $file->is_directory()) {
+        return false;
+    }
+
+    send_stored_file($file, null, 0, $forcedownload, $options);
 }

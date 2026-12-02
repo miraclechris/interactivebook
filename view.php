@@ -26,6 +26,7 @@ require(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
 use mod_interactivebook\local\chapters;
+use mod_interactivebook\local\items;
 use mod_interactivebook\output\view_page;
 
 $id = required_param('id', PARAM_INT);                   // Course module id.
@@ -70,6 +71,14 @@ if ($current) {
 $PAGE->set_title($title);
 $PAGE->set_heading(format_string($course->fullname));
 
+$content = [];
+if ($current) {
+    $itemmanager = new items($book, $context);
+    foreach ($itemmanager->get_for_chapter($current->id) as $item) {
+        $content[] = (object) ['id' => $item->id, 'type' => $item->type, 'html' => $itemmanager->format($item)];
+    }
+}
+
 echo $OUTPUT->header();
-echo $OUTPUT->render(new view_page($cm, $visible, $current, $editing, $canedit));
+echo $OUTPUT->render(new view_page($cm, $visible, $current, $editing, $canedit, $content));
 echo $OUTPUT->footer();

@@ -65,4 +65,33 @@ class mod_interactivebook_generator extends testing_module_generator {
             !empty($record->hidden)
         );
     }
+
+    /**
+     * Adds a block of text to the end of a chapter.
+     *
+     * @param array|stdClass $record Needs chapterid. Optional: content (HTML).
+     * @return stdClass The item record.
+     */
+    public function create_text_item($record): stdClass {
+        global $DB;
+
+        $record = (object) (array) $record;
+        if (empty($record->chapterid)) {
+            throw new coding_exception('The text item generator needs a chapterid');
+        }
+
+        $chapter = $DB->get_record('interactivebook_chapters', ['id' => $record->chapterid], '*', MUST_EXIST);
+        $book = $DB->get_record('interactivebook', ['id' => $chapter->bookid], '*', MUST_EXIST);
+        $cm = get_coursemodule_from_instance('interactivebook', $book->id, $book->course, false, MUST_EXIST);
+        $manager = new \mod_interactivebook\local\items($book, context_module::instance($cm->id));
+
+        $formdata = (object) [
+            'content_editor' => [
+                'text' => $record->content ?? '<p>Some text</p>',
+                'format' => FORMAT_HTML,
+                'itemid' => $record->draftitemid ?? 0,
+            ],
+        ];
+        return $manager->save_text($chapter->id, $formdata);
+    }
 }

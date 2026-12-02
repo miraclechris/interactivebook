@@ -156,7 +156,7 @@ class chapters {
     }
 
     /**
-     * Deletes a chapter. Deleting a top-level chapter also deletes its subchapters.
+     * Deletes a chapter and its content. Deleting a top-level chapter also deletes its subchapters.
      *
      * @param int $id The chapter id.
      * @return int[] The ids of every chapter deleted.
@@ -171,7 +171,9 @@ class chapters {
         }
 
         $chapters = $this->get_all();
+        $items = new items($this->book, $this->context);
         foreach ($ids as $deleteid) {
+            $items->delete_for_chapter($deleteid);
             $DB->delete_records(self::TABLE, ['id' => $deleteid]);
             $this->trigger('chapter_deleted', $chapters[$deleteid]);
         }
