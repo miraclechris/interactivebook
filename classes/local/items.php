@@ -468,8 +468,10 @@ class items {
             return '';
         }
 
+        $name = $cm->get_formatted_name(['escape' => false]);
         $data = [
-            'name' => $cm->get_formatted_name(['escape' => false]),
+            'name' => $name,
+            'openlabel' => get_string('linkopen', 'mod_interactivebook', $name),
             'type' => $cm->get_module_type_name(),
             'iconurl' => $cm->get_icon_url()->out(false),
             'purpose' => plugin_supports('mod', $cm->modname, FEATURE_MOD_PURPOSE, MOD_PURPOSE_OTHER),

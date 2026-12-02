@@ -25,6 +25,7 @@
     * iconurl - Activity icon URL.
     * purpose - Activity purpose, used for the icon colour.
     * url - Activity URL, or null if the user cannot open it.
+    * openlabel - Text of the open button.
     * hidden - True if the activity is hidden from learners (only editors see the card then).
     * restriction - Why the activity is not available yet (HTML), or null.
     * hasdates, dates - Activity dates: label, date.
@@ -37,6 +38,7 @@
         "iconurl": "https://example.com/assign.svg",
         "purpose": "assessment",
         "url": "https://example.com/mod/assign/view.php?id=4",
+        "openlabel": "Open Essay: cell structure",
         "hidden": false,
         "restriction": null,
         "hasdates": true,
@@ -76,7 +78,7 @@
     </div>
     {{#url}}
     <div class="card-footer bg-transparent">
-        <a class="btn btn-primary btn-sm" href="{{url}}">{{#str}} linkopen, mod_interactivebook, {{#quote}}{{name}}{{/quote}} {{/str}}</a>
+        <a class="btn btn-primary btn-sm" href="{{url}}">{{openlabel}}</a>
     </div>
     {{/url}}
 </div>
