@@ -94,4 +94,37 @@ class mod_interactivebook_generator extends testing_module_generator {
         ];
         return $manager->save_text($chapter->id, $formdata);
     }
+
+    /**
+     * Adds an H5P package to the end of a chapter.
+     *
+     * @param array|stdClass $record Needs chapterid. Optional: filepath (relative to dirroot), default a core fixture.
+     * @return stdClass The item record.
+     */
+    public function create_h5p_item($record): stdClass {
+        global $CFG, $DB, $USER;
+
+        $record = (object) (array) $record;
+        if (empty($record->chapterid)) {
+            throw new coding_exception('The H5P item generator needs a chapterid');
+        }
+        $path = $CFG->dirroot . '/' . ($record->filepath ?? 'h5p/tests/fixtures/ipsums.h5p');
+
+        $chapter = $DB->get_record('interactivebook_chapters', ['id' => $record->chapterid], '*', MUST_EXIST);
+        $book = $DB->get_record('interactivebook', ['id' => $chapter->bookid], '*', MUST_EXIST);
+        $cm = get_coursemodule_from_instance('interactivebook', $book->id, $book->course, false, MUST_EXIST);
+        $manager = new \mod_interactivebook\local\items($book, context_module::instance($cm->id));
+
+        $draftid = file_get_unused_draft_itemid();
+        get_file_storage()->create_file_from_pathname([
+            'contextid' => context_user::instance($USER->id)->id,
+            'component' => 'user',
+            'filearea' => 'draft',
+            'itemid' => $draftid,
+            'filepath' => '/',
+            'filename' => basename($path),
+        ], $path);
+
+        return $manager->save_h5p($chapter->id, (object) ['package' => $draftid]);
+    }
 }

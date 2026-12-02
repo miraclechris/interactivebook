@@ -212,4 +212,94 @@ final class items_test extends \advanced_testcase {
         $this->assertFalse($serve('other', $item->id));
         $this->assertFalse($serve('item', 999999));
     }
+
+    /**
+     * An H5P package is stored with its item and shown with the core player.
+     */
+    public function test_save_and_format_h5p(): void {
+        $chapter = $this->generator->create_chapter(['bookid' => $this->book->id]);
+        $text = $this->generator->create_text_item(['chapterid' => $chapter->id]);
+        $item = $this->generator->create_h5p_item(['chapterid' => $chapter->id]);
+
+        $this->assertSame(items::TYPE_H5P, $item->type);
+        $this->assertEquals(2, $item->sortorder);
+        $this->assertGreaterThan($text->sortorder, $item->sortorder);
+
+        $manager = $this->manager();
+        $file = $manager->get_h5p_file($item);
+        $this->assertSame('ipsums.h5p', $file->get_filename());
+
+        $html = $manager->format($item);
+        $this->assertStringContainsString('/h5p/embed.php', $html);
+        $this->assertStringContainsString(
+            rawurlencode('/pluginfile.php/' . $this->context->id . '/mod_interactivebook/item/' . $item->id . '/ipsums.h5p'),
+            $html
+        );
+    }
+
+    /**
+     * Replacing a package keeps one file, and the item shows a notice if the file goes missing.
+     */
+    public function test_replace_h5p_and_missing_file(): void {
+        global $CFG, $USER;
+        $chapter = $this->generator->create_chapter(['bookid' => $this->book->id]);
+        $item = $this->generator->create_h5p_item(['chapterid' => $chapter->id]);
+        $manager = $this->manager();
+
+        // The edit form starts from a draft copy of the current package; swap it for another one.
+        $data = $manager->prepare_h5p_form($chapter->id, $item);
+        $usercontext = \context_user::instance($USER->id);
+        $fs = get_file_storage();
+        $fs->delete_area_files($usercontext->id, 'user', 'draft', $data->package);
+        $fs->create_file_from_pathname([
+            'contextid' => $usercontext->id,
+            'component' => 'user',
+            'filearea' => 'draft',
+            'itemid' => $data->package,
+            'filepath' => '/',
+            'filename' => 'drag.h5p',
+        ], $CFG->dirroot . '/h5p/tests/fixtures/drag.h5p');
+
+        $updated = $manager->save_h5p($chapter->id, $data, $item->id);
+        $this->assertEquals($item->id, $updated->id);
+        $this->assertSame('drag.h5p', $manager->get_h5p_file($updated)->get_filename());
+        $this->assertCount(1, $fs->get_area_files($this->context->id, 'mod_interactivebook', 'item', $item->id, 'id', false));
+
+        $fs->delete_area_files($this->context->id, 'mod_interactivebook', 'item', $item->id);
+        $this->assertStringContainsString(get_string('h5pmissing', 'mod_interactivebook'), $manager->format($updated));
+    }
+
+    /**
+     * Deleting an H5P item removes its package and the content core H5P deployed from it.
+     */
+    public function test_delete_h5p_removes_deployed_content(): void {
+        global $DB;
+        $chapter = $this->generator->create_chapter(['bookid' => $this->book->id]);
+        $item = $this->generator->create_h5p_item(['chapterid' => $chapter->id]);
+        $manager = $this->manager();
+
+        // Deploy the package the way the player does on first view.
+        $file = $manager->get_h5p_file($item);
+        $config = (object) ['frame' => 1, 'export' => 0, 'embed' => 0, 'copyright' => 0];
+        $messages = new \stdClass();
+        \core_h5p\api::create_content_from_pluginfile_url(
+            \moodle_url::make_pluginfile_url(
+                $file->get_contextid(),
+                'mod_interactivebook',
+                'item',
+                $item->id,
+                '/',
+                'ipsums.h5p'
+            )->out(false),
+            $config,
+            new \core_h5p\factory(),
+            $messages
+        );
+        $this->assertEquals(1, $DB->count_records('h5p', ['pathnamehash' => $file->get_pathnamehash()]));
+
+        $manager->delete($item->id);
+
+        $this->assertEquals(0, $DB->count_records('h5p', ['pathnamehash' => $file->get_pathnamehash()]));
+        $this->assertTrue(get_file_storage()->is_area_empty($this->context->id, 'mod_interactivebook', 'item', $item->id));
+    }
 }

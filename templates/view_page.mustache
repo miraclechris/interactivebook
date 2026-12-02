@@ -30,6 +30,7 @@
     * items - Content of the current chapter: id, type, html (already formatted), hasactions, actions.
     * hasitems - True if the current chapter has content.
     * addtexturl - URL of the add text form for the current chapter.
+    * addh5purl - URL of the add H5P form for the current chapter.
 
     Example context (json):
     {
@@ -43,6 +44,7 @@
         "items": [{"id": 1, "type": "text", "html": "<p>Cells are the basic unit of life.</p>"}],
         "hasitems": true,
         "addtexturl": "#",
+        "addh5purl": "#",
         "editing": false,
         "canedit": true,
         "addurl": "#"
@@ -102,6 +104,7 @@
             {{/hasitems}}
             {{#editing}}
             <a class="btn btn-secondary btn-sm" href="{{addtexturl}}">{{#str}} addtext, mod_interactivebook {{/str}}</a>
+            <a class="btn btn-secondary btn-sm" href="{{addh5purl}}">{{#str}} addh5p, mod_interactivebook {{/str}}</a>
             {{/editing}}
         {{/chapter}}
             <nav class="d-flex justify-content-between mt-4" aria-label="{{#str}} chapternavigation, mod_interactivebook {{/str}}">
