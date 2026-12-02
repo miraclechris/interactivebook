@@ -31,7 +31,7 @@ final class backup_restore_test extends \advanced_testcase {
      * Duplicating the activity (a backup and restore) copies its settings.
      */
     public function test_duplicate_module(): void {
-        global $DB;
+        global $DB, $USER;
         $this->resetAfterTest();
         $this->setAdminUser();
 
@@ -42,7 +42,24 @@ final class backup_restore_test extends \advanced_testcase {
             'intro' => '<p>Read chapter one first.</p>',
         ]);
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_interactivebook');
-        $generator->create_chapter(['bookid' => $book->id, 'title' => 'Cells']);
+        $cells = $generator->create_chapter(['bookid' => $book->id, 'title' => 'Cells']);
+        $usercontext = \context_user::instance($USER->id);
+        $draftid = file_get_unused_draft_itemid();
+        $filerecord = [
+            'contextid' => $usercontext->id,
+            'component' => 'user',
+            'filearea' => 'draft',
+            'itemid' => $draftid,
+            'filepath' => '/',
+            'filename' => 'cell.png',
+        ];
+        get_file_storage()->create_file_from_string($filerecord, 'Image');
+        $imageurl = \moodle_url::make_draftfile_url($draftid, '/', 'cell.png')->out(false);
+        $generator->create_text_item([
+            'chapterid' => $cells->id,
+            'content' => '<p>Cells</p><img src="' . $imageurl . '" alt="">',
+            'draftitemid' => $draftid,
+        ]);
         $generator->create_chapter(['bookid' => $book->id, 'title' => 'Membranes', 'subchapter' => 1, 'hidden' => 1]);
         $cm = get_fast_modinfo($course)->get_cm($book->cmid);
 
@@ -60,5 +77,12 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertEquals(1, $chapters[1]->subchapter);
         $this->assertEquals(1, $chapters[1]->hidden);
         $this->assertEquals(2, $DB->count_records('interactivebook_chapters', ['bookid' => $book->id]));
+
+        $items = array_values($DB->get_records('interactivebook_items', ['chapterid' => $chapters[0]->id]));
+        $this->assertCount(1, $items);
+        $this->assertStringContainsString('@@PLUGINFILE@@/cell.png', $items[0]->content);
+        $newcontext = \context_module::instance($newcm->id);
+        $files = get_file_storage()->get_area_files($newcontext->id, 'mod_interactivebook', 'item', $items[0]->id, 'id', false);
+        $this->assertCount(1, $files);
     }
 }

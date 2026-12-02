@@ -68,6 +68,13 @@ final class view_page_test extends \advanced_testcase {
         $this->assertStringContainsString('Move &quot;Tissues&quot; up', $html);
         $this->assertStringContainsString('Next: chapter 1.1', $html);
 
+        $items = [(object) ['id' => 7, 'type' => 'text', 'html' => '<p>Cells are small.</p>']];
+        $page = new view_page($cm, $visible, $visible[$first->id], true, true, $items);
+        $data = $page->export_for_template($PAGE->get_renderer('core'));
+        $this->assertTrue($data['hasitems']);
+        $this->assertCount(4, $data['items'][0]['actions']);
+        $this->assertStringContainsString('<p>Cells are small.</p>', $PAGE->get_renderer('core')->render($page));
+
         $page = new view_page($cm, $visible, $visible[$third->id], false, false);
         $data = $page->export_for_template($PAGE->get_renderer('core'));
         $this->assertArrayNotHasKey('next', $data);

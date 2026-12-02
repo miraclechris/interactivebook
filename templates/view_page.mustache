@@ -27,6 +27,9 @@
     * editing - True when edit controls are shown.
     * canedit - True when the user may add chapters.
     * addurl - URL of the add chapter form.
+    * items - Content of the current chapter: id, type, html (already formatted), hasactions, actions.
+    * hasitems - True if the current chapter has content.
+    * addtexturl - URL of the add text form for the current chapter.
 
     Example context (json):
     {
@@ -37,6 +40,9 @@
         ],
         "chapter": {"number": "1", "title": "Cells", "hidden": false},
         "next": {"url": "#", "title": "Membranes", "number": "1.1"},
+        "items": [{"id": 1, "type": "text", "html": "<p>Cells are the basic unit of life.</p>"}],
+        "hasitems": true,
+        "addtexturl": "#",
         "editing": false,
         "canedit": true,
         "addurl": "#"
@@ -77,7 +83,26 @@
             {{#hidden}}
             <div class="alert alert-info">{{#str}} chapterhiddeninfo, mod_interactivebook {{/str}}</div>
             {{/hidden}}
+        {{/chapter}}
+        {{#chapter}}
+            {{#items}}
+            <div class="mod_interactivebook-item mod_interactivebook-item-{{type}} mb-3{{#hasactions}} border rounded p-2{{/hasactions}}" data-itemid="{{id}}">
+                {{#hasactions}}
+                <div class="mod_interactivebook-actions text-end mb-1">
+                {{#actions}}
+                    <a href="{{url}}" title="{{label}}" aria-label="{{label}}">{{#pix}} {{icon}}, core {{/pix}}</a>
+                {{/actions}}
+                </div>
+                {{/hasactions}}
+                {{{html}}}
+            </div>
+            {{/items}}
+            {{^hasitems}}
             <p class="text-muted">{{#str}} chapternocontent, mod_interactivebook {{/str}}</p>
+            {{/hasitems}}
+            {{#editing}}
+            <a class="btn btn-secondary btn-sm" href="{{addtexturl}}">{{#str}} addtext, mod_interactivebook {{/str}}</a>
+            {{/editing}}
         {{/chapter}}
             <nav class="d-flex justify-content-between mt-4" aria-label="{{#str}} chapternavigation, mod_interactivebook {{/str}}">
                 <div>

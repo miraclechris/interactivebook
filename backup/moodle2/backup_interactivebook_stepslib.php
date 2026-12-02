@@ -42,12 +42,22 @@ class backup_interactivebook_activity_structure_step extends backup_activity_str
             'sortorder', 'subchapter', 'title', 'hidden', 'timecreated', 'timemodified',
         ]);
 
+        $items = new backup_nested_element('items');
+        $item = new backup_nested_element('item', ['id'], [
+            'sortorder', 'type', 'content', 'contentformat', 'timecreated', 'timemodified',
+        ]);
+
         $book->add_child($chapters);
         $chapters->add_child($chapter);
+        $chapter->add_child($items);
+        $items->add_child($item);
 
         $book->set_source_table('interactivebook', ['id' => backup::VAR_ACTIVITYID]);
         $chapter->set_source_table('interactivebook_chapters', ['bookid' => backup::VAR_PARENTID], 'sortorder ASC');
+        $item->set_source_table('interactivebook_items', ['chapterid' => backup::VAR_PARENTID], 'sortorder ASC');
+
         $book->annotate_files('mod_interactivebook', 'intro', null);
+        $item->annotate_files('mod_interactivebook', 'item', 'id');
 
         return $this->prepare_activity_structure($book);
     }

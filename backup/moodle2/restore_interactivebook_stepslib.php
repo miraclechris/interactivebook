@@ -36,6 +36,7 @@ class restore_interactivebook_activity_structure_step extends restore_activity_s
         $paths = [
             new restore_path_element('interactivebook', '/activity/interactivebook'),
             new restore_path_element('interactivebook_chapter', '/activity/interactivebook/chapters/chapter'),
+            new restore_path_element('interactivebook_item', '/activity/interactivebook/chapters/chapter/items/item'),
         ];
 
         return $this->prepare_activity_structure($paths);
@@ -75,11 +76,30 @@ class restore_interactivebook_activity_structure_step extends restore_activity_s
     }
 
     /**
-     * Restores the files in the description.
+     * Inserts one restored content item.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    protected function process_interactivebook_item($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $oldid = $data->id;
+        $data->chapterid = $this->get_new_parentid('interactivebook_chapter');
+
+        $newitemid = $DB->insert_record('interactivebook_items', $data);
+        // True: the item's files are restored under the new id in after_execute().
+        $this->set_mapping('interactivebook_item', $oldid, $newitemid, true);
+    }
+
+    /**
+     * Restores the files in the description and in content items.
      *
      * @return void
      */
     protected function after_execute() {
         $this->add_related_files('mod_interactivebook', 'intro', null);
+        $this->add_related_files('mod_interactivebook', 'item', 'interactivebook_item');
     }
 }
