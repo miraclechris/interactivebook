@@ -24,7 +24,45 @@
  */
 
 /**
- * Creates interactive books for PHPUnit and Behat tests.
+ * Creates interactive books and their chapters for PHPUnit and Behat tests.
  */
 class mod_interactivebook_generator extends testing_module_generator {
+    /** @var int Number of chapters created, used for default titles. */
+    protected int $chaptercount = 0;
+
+    /**
+     * Resets the chapter counter between tests.
+     *
+     * @return void
+     */
+    public function reset() {
+        $this->chaptercount = 0;
+        parent::reset();
+    }
+
+    /**
+     * Adds a chapter to the end of a book.
+     *
+     * @param array|stdClass $record Needs bookid. Optional: title, subchapter, hidden.
+     * @return stdClass The chapter record.
+     */
+    public function create_chapter($record): stdClass {
+        global $DB;
+
+        $record = (object) (array) $record;
+        if (empty($record->bookid)) {
+            throw new coding_exception('The chapter generator needs a bookid');
+        }
+        $this->chaptercount++;
+
+        $book = $DB->get_record('interactivebook', ['id' => $record->bookid], '*', MUST_EXIST);
+        $cm = get_coursemodule_from_instance('interactivebook', $book->id, $book->course, false, MUST_EXIST);
+        $manager = new \mod_interactivebook\local\chapters($book, context_module::instance($cm->id));
+
+        return $manager->add(
+            $record->title ?? "Chapter {$this->chaptercount}",
+            !empty($record->subchapter),
+            !empty($record->hidden)
+        );
+    }
 }

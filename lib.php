@@ -95,6 +95,7 @@ function interactivebook_delete_instance($id): bool {
         return false;
     }
 
+    $DB->delete_records('interactivebook_chapters', ['bookid' => $id]);
     $DB->delete_records('interactivebook', ['id' => $id]);
 
     return true;
@@ -124,4 +125,20 @@ function interactivebook_view(stdClass $book, stdClass $course, $cm, context_mod
 
     $completion = new completion_info($course);
     $completion->set_module_viewed($cm);
+}
+
+/**
+ * Records that a chapter was viewed.
+ *
+ * @param stdClass $chapter The chapter record.
+ * @param context_module $context The module context.
+ * @return void
+ */
+function interactivebook_chapter_view(stdClass $chapter, context_module $context): void {
+    $event = \mod_interactivebook\event\chapter_viewed::create([
+        'context' => $context,
+        'objectid' => $chapter->id,
+    ]);
+    $event->add_record_snapshot('interactivebook_chapters', $chapter);
+    $event->trigger();
 }

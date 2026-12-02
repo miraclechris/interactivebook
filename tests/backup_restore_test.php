@@ -41,6 +41,9 @@ final class backup_restore_test extends \advanced_testcase {
             'name' => 'Cell biology',
             'intro' => '<p>Read chapter one first.</p>',
         ]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_interactivebook');
+        $generator->create_chapter(['bookid' => $book->id, 'title' => 'Cells']);
+        $generator->create_chapter(['bookid' => $book->id, 'title' => 'Membranes', 'subchapter' => 1, 'hidden' => 1]);
         $cm = get_fast_modinfo($course)->get_cm($book->cmid);
 
         $newcm = duplicate_module($course, $cm);
@@ -49,5 +52,13 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertNotEquals($book->id, $copy->id);
         $this->assertSame('Cell biology (copy)', $copy->name);
         $this->assertSame('<p>Read chapter one first.</p>', $copy->intro);
+
+        $chapters = array_values($DB->get_records('interactivebook_chapters', ['bookid' => $copy->id], 'sortorder'));
+        $this->assertCount(2, $chapters);
+        $this->assertSame('Cells', $chapters[0]->title);
+        $this->assertSame('Membranes', $chapters[1]->title);
+        $this->assertEquals(1, $chapters[1]->subchapter);
+        $this->assertEquals(1, $chapters[1]->hidden);
+        $this->assertEquals(2, $DB->count_records('interactivebook_chapters', ['bookid' => $book->id]));
     }
 }
