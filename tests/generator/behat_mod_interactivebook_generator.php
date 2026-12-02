@@ -40,6 +40,12 @@ class behat_mod_interactivebook_generator extends behat_generator_base {
                 'required' => ['book', 'title'],
                 'switchids' => ['book' => 'bookid'],
             ],
+            'grade items' => [
+                'singular' => 'grade item',
+                'datagenerator' => 'grade_item',
+                'required' => ['book', 'name'],
+                'switchids' => ['book' => 'bookid'],
+            ],
         ];
     }
 

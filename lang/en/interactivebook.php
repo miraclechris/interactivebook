@@ -44,6 +44,7 @@ $string['editchapterx'] = 'Edit "{$a}"';
 $string['edith5p'] = 'Replace H5P package';
 $string['editlink'] = 'Change linked activity';
 $string['edittext'] = 'Edit text';
+$string['errorgradeupdate'] = 'The gradebook could not be updated.';
 $string['eventchaptercreated'] = 'Chapter created';
 $string['eventchapterdeleted'] = 'Chapter deleted';
 $string['eventchapterupdated'] = 'Chapter updated';

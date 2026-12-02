@@ -102,6 +102,7 @@ function interactivebook_delete_instance($id): bool {
         $DB->delete_records_select('interactivebook_items', "chapterid $insql", $params);
     }
     $DB->delete_records('interactivebook_chapters', ['bookid' => $id]);
+    (new \mod_interactivebook\local\gradeitems($DB->get_record('interactivebook', ['id' => $id])))->delete_all();
     $DB->delete_records('interactivebook', ['id' => $id]);
 
     return true;

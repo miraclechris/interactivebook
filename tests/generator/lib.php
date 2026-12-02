@@ -149,4 +149,24 @@ class mod_interactivebook_generator extends testing_module_generator {
 
         return $manager->save_link($chapter->id, (object) ['linkcmid' => $record->linkcmid]);
     }
+
+    /**
+     * Adds a quiz grade item to a book's gradebook entries. SPIKE: quizzes will do this.
+     *
+     * @param array|stdClass $record Needs bookid. Optional: name, grademax.
+     * @return int The itemnumber.
+     */
+    public function create_grade_item($record): int {
+        global $DB;
+
+        $record = (object) (array) $record;
+        if (empty($record->bookid)) {
+            throw new coding_exception('The grade item generator needs a bookid');
+        }
+        $book = $DB->get_record('interactivebook', ['id' => $record->bookid], '*', MUST_EXIST);
+        return (new \mod_interactivebook\local\gradeitems($book))->create(
+            $record->name ?? 'Quiz',
+            (float) ($record->grademax ?? 10)
+        );
+    }
 }
