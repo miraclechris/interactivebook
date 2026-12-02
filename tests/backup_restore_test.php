@@ -26,6 +26,7 @@ namespace mod_interactivebook;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\backup_interactivebook_activity_structure_step::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\restore_interactivebook_activity_structure_step::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_interactivebook_activity_task::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Duplicating the activity (a backup and restore) copies its settings, chapters, content and files.
@@ -89,5 +90,101 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertCount(1, $files);
         $files = $fs->get_area_files($newcontext->id, 'mod_interactivebook', 'item', $items[1]->id, 'id', false);
         $this->assertSame(['ipsums.h5p'], array_values(array_map(fn($f) => $f->get_filename(), $files)));
+    }
+
+    /**
+     * Links follow the activities they point to: duplicating the book keeps them, and restoring
+     * the course points them at the restored copies.
+     */
+    public function test_links_are_remapped(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $CFG->backup_file_logger_level = \backup::LOG_NONE;
+
+        $course = $this->getDataGenerator()->create_course();
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $course->id, 'name' => 'Essay']);
+        $book = $this->getDataGenerator()->create_module('interactivebook', ['course' => $course->id]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_interactivebook');
+        $chapter = $generator->create_chapter(['bookid' => $book->id]);
+        $generator->create_link_item(['chapterid' => $chapter->id, 'linkcmid' => $assign->cmid]);
+        $linkcmid = function (int $bookid) use ($DB): int {
+            return (int) $DB->get_field_sql(
+                "SELECT i.linkcmid
+                   FROM {interactivebook_items} i
+                   JOIN {interactivebook_chapters} c ON c.id = i.chapterid
+                  WHERE c.bookid = ?",
+                [$bookid]
+            );
+        };
+
+        // Duplicate the book: the link still points at the same assignment.
+        $newcm = duplicate_module($course, get_fast_modinfo($course)->get_cm($book->cmid));
+        $this->assertEquals($assign->cmid, $linkcmid($newcm->instance));
+
+        // Back up the course and restore it as a new course: the link points at the new assignment.
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id
+        );
+        $bc->execute_plan();
+        $backupid = $bc->get_backupid();
+        $bc->destroy();
+
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'R1', $course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $rc->execute_precheck();
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $modinfo = get_fast_modinfo($newcourseid);
+        $assigns = $modinfo->get_instances_of('assign');
+        $newassign = reset($assigns);
+        foreach ($modinfo->get_instances_of('interactivebook') as $restoredbook) {
+            $this->assertEquals($newassign->id, $linkcmid($restoredbook->instance));
+        }
+
+        // Restore just the book into another course: the assignment is not there, so the link is cleared.
+        $bc = new \backup_controller(
+            \backup::TYPE_1ACTIVITY,
+            $book->cmid,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id
+        );
+        $bc->execute_plan();
+        $backupid = $bc->get_backupid();
+        $bc->destroy();
+
+        $othercourse = $this->getDataGenerator()->create_course();
+        $rc = new \restore_controller(
+            $backupid,
+            $othercourse->id,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id,
+            \backup::TARGET_EXISTING_ADDING
+        );
+        $rc->execute_precheck();
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $books = get_fast_modinfo($othercourse->id)->get_instances_of('interactivebook');
+        $restoredbook = reset($books);
+        $this->assertEquals(0, $linkcmid($restoredbook->instance));
     }
 }

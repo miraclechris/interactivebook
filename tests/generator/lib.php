@@ -127,4 +127,26 @@ class mod_interactivebook_generator extends testing_module_generator {
 
         return $manager->save_h5p($chapter->id, (object) ['package' => $draftid]);
     }
+
+    /**
+     * Adds a link to another activity to the end of a chapter.
+     *
+     * @param array|stdClass $record Needs chapterid and linkcmid.
+     * @return stdClass The item record.
+     */
+    public function create_link_item($record): stdClass {
+        global $DB;
+
+        $record = (object) (array) $record;
+        if (empty($record->chapterid) || empty($record->linkcmid)) {
+            throw new coding_exception('The link item generator needs a chapterid and a linkcmid');
+        }
+
+        $chapter = $DB->get_record('interactivebook_chapters', ['id' => $record->chapterid], '*', MUST_EXIST);
+        $book = $DB->get_record('interactivebook', ['id' => $chapter->bookid], '*', MUST_EXIST);
+        $cm = get_coursemodule_from_instance('interactivebook', $book->id, $book->course, false, MUST_EXIST);
+        $manager = new \mod_interactivebook\local\items($book, context_module::instance($cm->id));
+
+        return $manager->save_link($chapter->id, (object) ['linkcmid' => $record->linkcmid]);
+    }
 }

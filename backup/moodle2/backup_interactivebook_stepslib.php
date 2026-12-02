@@ -44,7 +44,7 @@ class backup_interactivebook_activity_structure_step extends backup_activity_str
 
         $items = new backup_nested_element('items');
         $item = new backup_nested_element('item', ['id'], [
-            'sortorder', 'type', 'content', 'contentformat', 'timecreated', 'timemodified',
+            'sortorder', 'type', 'content', 'contentformat', 'linkcmid', 'timecreated', 'timemodified',
         ]);
 
         $book->add_child($chapters);

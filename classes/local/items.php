@@ -22,7 +22,8 @@ use stdClass;
 /**
  * Reads and changes the content items inside the chapters of one interactive book.
  *
- * An item is one block of content in a chapter: a piece of text or an H5P package. Items
+ * An item is one block of content in a chapter: a piece of text, an H5P package or a
+ * link to another activity in the course. Items
  * are kept in order by sortorder within their chapter. Files used by an item
  * live in the "item" file area with the item id as itemid.
  *
@@ -42,8 +43,11 @@ class items {
     /** @var string An H5P package, shown with the core H5P player. */
     public const TYPE_H5P = 'h5p';
 
+    /** @var string A link to another activity in the course, shown as a status card. */
+    public const TYPE_LINK = 'link';
+
     /** @var string[] Every item type, used to validate input. */
-    public const TYPES = [self::TYPE_TEXT, self::TYPE_H5P];
+    public const TYPES = [self::TYPE_TEXT, self::TYPE_H5P, self::TYPE_LINK];
 
     /** @var string The file area for files embedded in items. */
     public const FILEAREA = 'item';
@@ -247,6 +251,71 @@ class items {
     }
 
     /**
+     * Returns the activities a link item can point to, for the link form.
+     *
+     * Every activity in the course that has a page of its own is offered, including hidden
+     * ones, except this book. Activities being deleted are left out.
+     *
+     * @return string[] Activity names, with their type, keyed by course module id.
+     */
+    public function get_linkable_activities(): array {
+        $modinfo = get_fast_modinfo($this->book->course);
+        $options = [];
+        foreach ($modinfo->get_cms() as $cm) {
+            if ($cm->id == $this->context->instanceid || !$cm->url || $cm->deletioninprogress) {
+                continue;
+            }
+            $options[$cm->id] = get_string('linkoption', 'mod_interactivebook', (object) [
+                'name' => $cm->get_formatted_name(['escape' => false]),
+                'type' => $cm->get_module_type_name(),
+            ]);
+        }
+        return $options;
+    }
+
+    /**
+     * Prepares a link item, or a new one, for the link form.
+     *
+     * @param int $chapterid The chapter the item belongs to.
+     * @param stdClass|null $item The item to edit, or null for a new one.
+     * @return stdClass Form data.
+     */
+    public function prepare_link_form(int $chapterid, ?stdClass $item): stdClass {
+        return (object) [
+            'id' => $item->id ?? 0,
+            'chapterid' => $chapterid,
+            'linkcmid' => $item->linkcmid ?? 0,
+        ];
+    }
+
+    /**
+     * Saves a link item from the link form, adding it at the end of the chapter if it is new.
+     *
+     * @param int $chapterid The chapter id.
+     * @param stdClass $formdata Submitted form data with linkcmid.
+     * @param int $id The item id to update, or 0 to add a new item.
+     * @return stdClass The saved item.
+     * @throws \moodle_exception If the activity cannot be linked from this book.
+     */
+    public function save_link(int $chapterid, stdClass $formdata, int $id = 0): stdClass {
+        global $DB;
+        $this->require_chapter($chapterid);
+
+        $linkcmid = (int) $formdata->linkcmid;
+        if (!array_key_exists($linkcmid, $this->get_linkable_activities())) {
+            throw new \moodle_exception('invalidlink', 'mod_interactivebook');
+        }
+
+        $item = $this->get_or_create($chapterid, self::TYPE_LINK, $id);
+        $item->linkcmid = $linkcmid;
+        $item->timemodified = time();
+        $DB->update_record(self::TABLE, $item);
+
+        $this->chapter_changed($chapterid);
+        return $item;
+    }
+
+    /**
      * Returns the package file of an H5P item.
      *
      * @param stdClass $item The item.
@@ -335,6 +404,9 @@ class items {
         if ($item->type === self::TYPE_H5P) {
             return $this->format_h5p($item);
         }
+        if ($item->type === self::TYPE_LINK) {
+            return $this->format_link($item);
+        }
 
         $content = file_rewrite_pluginfile_urls(
             $item->content,
@@ -370,6 +442,77 @@ class items {
         // learners take the content out of the book.
         $config = (object) ['frame' => 1, 'copyright' => 1, 'export' => 0, 'embed' => 0];
         return \core_h5p\player::display($url->out(false), $config, true, 'mod_interactivebook');
+    }
+
+    /**
+     * Returns the status card of a link item for the current user.
+     *
+     * A learner sees the activity's name, type, dates and their completion status, with a link
+     * if they can open it, or why it is not available yet. An activity the learner may not
+     * know about (hidden, or restricted with the restriction hidden) shows nothing, as on the
+     * course page. Editors also see when the activity is hidden or no longer exists.
+     *
+     * @param stdClass $item The item.
+     * @return string HTML of the card, or an empty string if there is nothing to show.
+     */
+    protected function format_link(stdClass $item): string {
+        global $OUTPUT, $USER;
+
+        $canedit = has_capability('mod/interactivebook:edit', $this->context);
+        $modinfo = get_fast_modinfo($this->book->course);
+        $cm = $item->linkcmid ? ($modinfo->get_cms()[$item->linkcmid] ?? null) : null;
+        if (!$cm || $cm->deletioninprogress) {
+            return $canedit ? $OUTPUT->notification(get_string('linkmissing', 'mod_interactivebook'), 'warning', false) : '';
+        }
+        if (!$cm->uservisible && empty($cm->availableinfo)) {
+            return '';
+        }
+
+        $name = $cm->get_formatted_name(['escape' => false]);
+        $data = [
+            'name' => $name,
+            'openlabel' => get_string('linkopen', 'mod_interactivebook', $name),
+            'type' => $cm->get_module_type_name(),
+            'iconurl' => $cm->get_icon_url()->out(false),
+            'purpose' => plugin_supports('mod', $cm->modname, FEATURE_MOD_PURPOSE, MOD_PURPOSE_OTHER),
+            'url' => $cm->uservisible ? $cm->url->out(false) : null,
+            'hidden' => !$cm->visible,
+            'restriction' => null,
+            'dates' => [],
+            'status' => null,
+        ];
+        if (!empty($cm->availableinfo)) {
+            $data['restriction'] = \core_availability\info::format_info($cm->availableinfo, $this->book->course);
+        }
+        foreach (\core\activity_dates::get_dates_for_module($cm, $USER->id) as $date) {
+            $data['dates'][] = ['label' => $date['label'], 'date' => userdate($date['timestamp'])];
+        }
+        $data['hasdates'] = !empty($data['dates']);
+        $data['status'] = $this->get_completion_status($cm);
+
+        return $OUTPUT->render_from_template('mod_interactivebook/link_card', $data);
+    }
+
+    /**
+     * Returns the current user's completion status for an activity, ready for the link card.
+     *
+     * @param \cm_info $cm The linked activity.
+     * @return array|null Label and badge style, or null if completion is not tracked for this user.
+     */
+    protected function get_completion_status(\cm_info $cm): ?array {
+        global $USER;
+
+        $completion = new \completion_info($cm->get_course());
+        if ($completion->is_enabled($cm) == COMPLETION_TRACKING_NONE || !$completion->is_tracked_user($USER->id)) {
+            return null;
+        }
+        $state = $completion->get_data($cm, false, $USER->id)->completionstate;
+        return match ((int) $state) {
+            COMPLETION_COMPLETE, COMPLETION_COMPLETE_PASS => ['label' => get_string('linkdone', 'mod_interactivebook'),
+                'style' => 'success'],
+            COMPLETION_COMPLETE_FAIL => ['label' => get_string('linkfailed', 'mod_interactivebook'), 'style' => 'danger'],
+            default => ['label' => get_string('linktodo', 'mod_interactivebook'), 'style' => 'secondary'],
+        };
     }
 
     /**
@@ -426,6 +569,7 @@ class items {
             'type' => $type,
             'content' => '',
             'contentformat' => FORMAT_HTML,
+            'linkcmid' => 0,
             'timecreated' => $now,
             'timemodified' => $now,
         ];

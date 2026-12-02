@@ -75,7 +75,12 @@ $content = [];
 if ($current) {
     $itemmanager = new items($book, $context);
     foreach ($itemmanager->get_for_chapter($current->id) as $item) {
-        $content[] = (object) ['id' => $item->id, 'type' => $item->type, 'html' => $itemmanager->format($item)];
+        $html = $itemmanager->format($item);
+        // A link to an activity this user may not see shows nothing; editors still get the item to manage it.
+        if ($html === '' && !$editing) {
+            continue;
+        }
+        $content[] = (object) ['id' => $item->id, 'type' => $item->type, 'html' => $html];
     }
 }
 
