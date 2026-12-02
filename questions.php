@@ -61,11 +61,15 @@ $shared = question_bank_helper::get_activity_instances_with_shareable_questions(
     ['moodle/question:useall', 'moodle/question:usemine']
 );
 foreach ($shared as $bank) {
+    // Moodle 5.2 returns formatted_bank objects; 5.0 and 5.1 return plain records.
+    if ($bank instanceof \core_question\local\bank\formatted_bank) {
+        $bank = $bank->get_formatted();
+    }
     $banks[$bank->modid] = $bank->name;
 }
 if (!isset($banks[$bankcmid])) {
     // Default to the first shared bank: that is where most teachers keep their questions.
-    $bankcmid = $shared ? reset($shared)->modid : $cm->id;
+    $bankcmid = count($banks) > 1 ? array_keys($banks)[1] : $cm->id;
 }
 
 $pageurl = new moodle_url('/mod/interactivebook/questions.php', ['itemid' => $item->id, 'bankcmid' => $bankcmid]);
