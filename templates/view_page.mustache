@@ -32,6 +32,7 @@
     * addtexturl - URL of the add text form for the current chapter.
     * addh5purl - URL of the add H5P form for the current chapter.
     * addlinkurl - URL of the add linked activity form for the current chapter.
+    * addquizurl - URL of the add quiz form for the current chapter.
 
     Example context (json):
     {
@@ -47,6 +48,7 @@
         "addtexturl": "#",
         "addh5purl": "#",
         "addlinkurl": "#",
+        "addquizurl": "#",
         "editing": false,
         "canedit": true,
         "addurl": "#"
@@ -108,6 +110,7 @@
             <a class="btn btn-secondary btn-sm" href="{{addtexturl}}">{{#str}} addtext, mod_interactivebook {{/str}}</a>
             <a class="btn btn-secondary btn-sm" href="{{addh5purl}}">{{#str}} addh5p, mod_interactivebook {{/str}}</a>
             <a class="btn btn-secondary btn-sm" href="{{addlinkurl}}">{{#str}} addlink, mod_interactivebook {{/str}}</a>
+            <a class="btn btn-secondary btn-sm" href="{{addquizurl}}">{{#str}} addquiz, mod_interactivebook {{/str}}</a>
             {{/editing}}
         {{/chapter}}
             <nav class="d-flex justify-content-between mt-4" aria-label="{{#str}} chapternavigation, mod_interactivebook {{/str}}">

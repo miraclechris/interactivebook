@@ -37,6 +37,7 @@ function interactivebook_supports($feature) {
         case FEATURE_SHOW_DESCRIPTION:
         case FEATURE_BACKUP_MOODLE2:
         case FEATURE_COMPLETION_TRACKS_VIEWS:
+        case FEATURE_USES_QUESTIONS:
             return true;
         case FEATURE_GRADE_HAS_GRADE:
         case FEATURE_GRADE_OUTCOMES:
@@ -95,7 +96,14 @@ function interactivebook_delete_instance($id): bool {
         return false;
     }
 
-    // Files are removed with the module context, so only the records need deleting here.
+    // Questions in the book's own bank and files are removed with the module context, so only
+    // the records and the references to questions in other banks need deleting here.
+    $cm = get_coursemodule_from_instance('interactivebook', $id, 0, false, IGNORE_MISSING);
+    $context = $cm ? context_module::instance($cm->id, IGNORE_MISSING) : false;
+    if ($context) {
+        $book = $DB->get_record('interactivebook', ['id' => $id]);
+        (new \mod_interactivebook\local\quizzes($book, $context))->delete_all();
+    }
     $chapterids = $DB->get_fieldset_select('interactivebook_chapters', 'id', 'bookid = ?', [$id]);
     if ($chapterids) {
         [$insql, $params] = $DB->get_in_or_equal($chapterids);

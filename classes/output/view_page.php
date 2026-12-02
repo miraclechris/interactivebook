@@ -130,6 +130,7 @@ class view_page implements renderable, templatable {
             $data['addtexturl'] = $additem('text');
             $data['addh5purl'] = $additem('h5p');
             $data['addlinkurl'] = $additem('link');
+            $data['addquizurl'] = $additem('quiz');
         }
 
         return $data;
@@ -227,7 +228,7 @@ class view_page implements renderable, templatable {
             'action' => $name,
         ] + ($withsesskey ? ['sesskey' => sesskey()] : []));
 
-        return [
+        $actions = [
             [
                 'url' => (new moodle_url('/mod/interactivebook/item.php', [
                     'cmid' => $this->cm->id,
@@ -254,5 +255,16 @@ class view_page implements renderable, templatable {
                 'label' => get_string('deleteitem', 'mod_interactivebook'),
             ],
         ];
+        if ($item->type === 'quiz') {
+            array_splice($actions, 1, 0, [[
+                'url' => (new moodle_url('/mod/interactivebook/questions.php', [
+                    'cmid' => $this->cm->id,
+                    'itemid' => $item->id,
+                ]))->out(false),
+                'icon' => 'i/questions',
+                'label' => get_string('managequestions', 'mod_interactivebook'),
+            ]]);
+        }
+        return $actions;
     }
 }
