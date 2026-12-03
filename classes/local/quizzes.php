@@ -74,6 +74,17 @@ class quizzes {
     }
 
     /**
+     * Returns the URL of a quiz's own page.
+     *
+     * @param \context_module $context The book's context.
+     * @param stdClass $item The quiz item.
+     * @return \moodle_url
+     */
+    public static function page_url(\context_module $context, stdClass $item): \moodle_url {
+        return new \moodle_url('/mod/interactivebook/quiz.php', ['id' => $context->instanceid, 'itemid' => $item->id]);
+    }
+
+    /**
      * Describes how a graded quiz is graded, for teachers and learners.
      *
      * @param stdClass $quiz The quiz record.
@@ -111,7 +122,7 @@ class quizzes {
      *
      * @param int $chapterid The chapter id.
      * @param stdClass $formdata Submitted form data: name, and optionally graded, behaviour,
-     *     grade, maxattempts and grademethod. Settings left out keep their current values.
+     *     grade, maxattempts, grademethod and standalone. Settings left out keep their current values.
      * @param int $id The item id to update, or 0 to add a new quiz.
      * @return stdClass The item.
      */
@@ -135,10 +146,11 @@ class quizzes {
                 'maxattempts' => 0,
                 'grademethod' => grading::HIGHEST,
                 'itemnumber' => 0,
+                'standalone' => 0,
             ];
         }
         $quiz->name = $formdata->name;
-        foreach (['graded', 'behaviour', 'grade', 'maxattempts', 'grademethod'] as $field) {
+        foreach (['graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone'] as $field) {
             if (isset($formdata->$field)) {
                 $quiz->$field = $formdata->$field;
             }
@@ -147,6 +159,7 @@ class quizzes {
             throw new \coding_exception('Unknown question behaviour ' . $quiz->behaviour);
         }
         $quiz->graded = empty($quiz->graded) ? 0 : 1;
+        $quiz->standalone = empty($quiz->standalone) ? 0 : 1;
         $quiz->timemodified = $now;
         if (empty($quiz->id)) {
             $quiz->id = $DB->insert_record(self::TABLE, $quiz);

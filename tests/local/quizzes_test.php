@@ -219,6 +219,34 @@ final class quizzes_test extends \advanced_testcase {
         $this->assertStringNotContainsString('<form', $html);
     }
 
+    public function test_format_standalone(): void {
+        [$tf] = $this->questions;
+        $item = $this->generator->create_quiz_item([
+            'chapterid' => $this->chapter->id,
+            'name' => 'Final check',
+            'questionids' => [$tf->id],
+            'standalone' => 1,
+        ]);
+        $items = new items($this->book, $this->context);
+        $pageurl = quizzes::page_url($this->context, $item)->out();
+
+        // Teachers in edit mode see the questions and a note that the quiz has its own page.
+        $html = $items->format($item, true);
+        $this->assertStringContainsString('<li>TF</li>', $html);
+        $this->assertStringContainsString(get_string('quizstandaloneinfo', 'mod_interactivebook'), $html);
+
+        // Learners see a link to the quiz's page, and no way to start it in the chapter.
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $this->setUser($student);
+        (new attempts($this->book, $this->context))->start($this->manager()->get_for_item($item->id)->id, $student->id);
+        $html = $items->format($item);
+        $this->assertStringContainsString('Final check', $html);
+        $this->assertStringContainsString($pageurl, $html);
+        $this->assertStringContainsString(get_string('openquiz', 'mod_interactivebook'), $html);
+        $this->assertStringNotContainsString('<form', $html);
+        $this->assertStringNotContainsString('id="question-', $html);
+    }
+
     /**
      * Deleting a quiz item, its chapter or the book removes the quiz, its slots and its
      * question references, and leaves the questions in their bank.

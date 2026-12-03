@@ -23,6 +23,7 @@
     * name - Quiz name.
     * typelabel - Practice quiz or Graded quiz.
     * grading - How a graded quiz is graded, or empty.
+    * standalone - True if the quiz is shown on its own page.
     * hasquestions, questions - number, name, missing.
     * questionsurl - URL of the questions page.
 
@@ -43,6 +44,9 @@
         {{#grading}}
         <p class="small">{{grading}}</p>
         {{/grading}}
+        {{#standalone}}
+        <p class="small">{{#str}} quizstandaloneinfo, mod_interactivebook {{/str}}</p>
+        {{/standalone}}
         {{#hasquestions}}
         <ol class="mb-2">
             {{#questions}}<li>{{#missing}}<span class="text-danger">{{name}}</span>{{/missing}}{{^missing}}{{name}}{{/missing}}</li>{{/questions}}

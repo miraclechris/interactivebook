@@ -32,6 +32,8 @@
     * noquestions - True if the quiz has no questions to try.
     * noattemptsleft - True if the learner has used all their attempts.
     * start - The start button: label, intro, primary.
+    * open - For a quiz on its own page, shown in the chapter: url of the page. Nothing below the
+      grade information is shown.
 
     Example context (json):
     {
@@ -58,6 +60,9 @@
             {{#grade}}<p class="mod_interactivebook-grade fw-bold mb-0">{{grade}}</p>{{/grade}}
         </div>
         {{/gradeinfo}}
+        {{#open}}
+        <a class="btn btn-primary" href="{{url}}">{{#str}} openquiz, mod_interactivebook {{/str}}</a>
+        {{/open}}
         {{#attempt}}
         {{#outofdate}}
         <div class="alert alert-info">{{#str}} quizchanged, mod_interactivebook {{/str}}</div>
@@ -70,7 +75,11 @@
             <input type="hidden" name="action" value="process">
             {{{questions}}}
             {{#canfinish}}
-            <button type="submit" name="finish" value="1" class="btn btn-primary mb-3">{{#str}} submitallandfinish, mod_interactivebook {{/str}}</button>
+            <button type="submit" name="finish" value="1" class="btn btn-primary mb-3"
+                data-confirmation="modal"
+                data-confirmation-title-str='["submitallandfinish", "mod_interactivebook"]'
+                data-confirmation-content-str='["confirmsubmit", "mod_interactivebook"]'
+                data-confirmation-yes-button-str='["submitallandfinish", "mod_interactivebook"]'>{{#str}} submitallandfinish, mod_interactivebook {{/str}}</button>
             {{/canfinish}}
         </form>
         {{#score}}

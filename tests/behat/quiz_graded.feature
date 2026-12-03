@@ -69,3 +69,19 @@ Feature: Graded quizzes in a chapter
     And "Start a new attempt" "button" should not exist
     And I am on the "Course 1" "grades > User report > View" page logged in as "student1"
     And I should see "Cells test"
+
+  @javascript
+  Scenario: A learner confirms before submitting a graded attempt
+    Given the following "mod_interactivebook > quizzes" exist:
+      | book         | chapter | name       | questions  | graded |
+      | Cell biology | Cells   | Cells test | Cell parts | 1      |
+    And I am on the "Cell biology" "interactivebook activity" page logged in as student1
+    And I press "Start attempt"
+    And I set the field "True" to "1"
+    When I press "Submit all and finish"
+    Then I should see "You will not be able to change them in this attempt."
+    And I click on "Cancel" "button" in the ".modal-dialog" "css_element"
+    And I should not see "Your grade"
+    And I press "Submit all and finish"
+    And I click on "Submit all and finish" "button" in the ".modal-dialog" "css_element"
+    And I should see "Your grade: 10.00 out of 10.00"

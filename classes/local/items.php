@@ -497,12 +497,14 @@ class items {
         $quiz = $manager->get_for_item($item->id);
 
         if (!$editing || !has_capability('mod/interactivebook:edit', $this->context)) {
+            $openurl = $quiz->standalone ? quizzes::page_url($this->context, $item) : null;
             return $OUTPUT->render(new \mod_interactivebook\output\practice_quiz(
                 $this->book,
                 $this->context,
                 $item,
                 $quiz,
-                (int) $USER->id
+                (int) $USER->id,
+                $openurl
             ));
         }
 
@@ -519,6 +521,7 @@ class items {
             'name' => format_string($quiz->name, true, ['context' => $this->context, 'escape' => false]),
             'typelabel' => get_string($quiz->graded ? 'gradedquiz' : 'practicequiz', 'mod_interactivebook'),
             'grading' => $quiz->graded ? quizzes::describe_grading($quiz) : '',
+            'standalone' => !empty($quiz->standalone),
             'questions' => $questions,
             'hasquestions' => !empty($questions),
             'questionsurl' => (new \moodle_url('/mod/interactivebook/questions.php', [
