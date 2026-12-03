@@ -32,8 +32,8 @@ Feature: Regrading quiz attempts
       | Cell biology | Cells   | Cells test | Cell parts,Cell walls | 1      | deferredfeedback | 10    |
     And I am on the "Cell biology" "interactivebook activity" page logged in as student1
     And I press "Start attempt"
-    And I click on "True" "radio" in the "Cells have a nucleus." "question"
-    And I click on "True" "radio" in the "Animal cells have cell walls." "question"
+    And I set the field "True" in the "Cells have a nucleus." "question" to "1"
+    And I set the field "True" in the "Animal cells have cell walls." "question" to "1"
     And I press "Submit all and finish"
     And I should see "10.00 out of 10.00"
     And I log out
