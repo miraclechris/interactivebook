@@ -75,7 +75,7 @@ $content = [];
 if ($current) {
     $itemmanager = new items($book, $context);
     foreach ($itemmanager->get_for_chapter($current->id) as $item) {
-        $html = $itemmanager->format($item);
+        $html = $itemmanager->format($item, $editing);
         // A link to an activity this user may not see shows nothing; editors still get the item to manage it.
         if ($html === '' && !$editing) {
             continue;

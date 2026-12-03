@@ -55,6 +55,17 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    'mod/interactivebook:attempt' => [
+        'riskbitmask' => RISK_SPAM,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'student' => CAP_ALLOW,
+            'teacher' => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
     'mod/interactivebook:viewhiddenchapters' => [
         'captype' => 'read',
         'contextlevel' => CONTEXT_MODULE,

@@ -269,4 +269,80 @@ final class backup_restore_test extends \advanced_testcase {
             }
         }
     }
+
+    /**
+     * A course backup with user data keeps learners' attempts and their answers.
+     */
+    public function test_attempts_are_kept_with_user_data(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $CFG->backup_file_logger_level = \backup::LOG_NONE;
+
+        $course = $this->getDataGenerator()->create_course();
+        $qbank = $this->getDataGenerator()->create_module('qbank', ['course' => $course->id]);
+        $questiongenerator = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $category = $questiongenerator->create_question_category(['contextid' => \context_module::instance($qbank->cmid)->id]);
+        $tf = $questiongenerator->create_question('truefalse', null, ['category' => $category->id, 'name' => 'TF']);
+        $book = $this->getDataGenerator()->create_module('interactivebook', ['course' => $course->id]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_interactivebook');
+        $chapter = $generator->create_chapter(['bookid' => $book->id]);
+        $item = $generator->create_quiz_item(['chapterid' => $chapter->id, 'questionids' => [$tf->id]]);
+        $quiz = $DB->get_record('interactivebook_quizzes', ['itemid' => $item->id]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $attempts = new \mod_interactivebook\local\attempts($book, \context_module::instance($book->cmid));
+        $attempt = $attempts->start($quiz->id, $student->id);
+        $quba = $attempts->load_usage($attempt);
+        $attempts->process($attempt, $quba->prepare_simulated_post_data([1 => ['answer' => 1, '-submit' => 1]]));
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_SAMESITE,
+            $USER->id
+        );
+        $bc->get_plan()->get_setting('users')->set_value(true);
+        $bc->execute_plan();
+        // A same-site backup is a file: unpack it where the restore looks.
+        $file = $bc->get_results()['backup_destination'];
+        $backupid = 'interactivebook_attempts_' . $bc->get_backupid();
+        $file->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), make_backup_temp_directory($backupid));
+        $bc->destroy();
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'R1', $course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_SAMESITE,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $cms = get_fast_modinfo($newcourseid)->get_instances_of('interactivebook');
+        $newcm = reset($cms);
+        $newbook = $DB->get_record('interactivebook', ['id' => $newcm->instance]);
+        $newattempts = new \mod_interactivebook\local\attempts($newbook, \context_module::instance($newcm->id));
+        $newquizid = $DB->get_field_sql(
+            "SELECT z.id FROM {interactivebook_quizzes} z
+               JOIN {interactivebook_items} i ON i.id = z.itemid
+               JOIN {interactivebook_chapters} c ON c.id = i.chapterid
+              WHERE c.bookid = ?",
+            [$newbook->id]
+        );
+        $restored = $newattempts->get_current($newquizid, $student->id);
+        $this->assertNotNull($restored);
+        $this->assertNotEquals($attempt->uniqueid, $restored->uniqueid);
+        $newquba = $newattempts->load_usage($restored);
+        $this->assertEquals(\question_state::$gradedright, $newquba->get_question_state(1));
+        $this->assertSame('mod_interactivebook', $newquba->get_owning_component());
+        $this->assertEquals(\context_module::instance($newcm->id)->id, $newquba->get_owning_context()->id);
+    }
 }

@@ -50,7 +50,9 @@ Feature: Add a quiz with questions from the question bank to a chapter
     And I should see "Cell parts" in the ".mod_interactivebook-quiz" "css_element"
     And I log out
     And I am on the "Cell biology" "interactivebook activity" page logged in as student1
-    And I should not see "Check your understanding"
+    And I should see "Check your understanding"
+    And I should see "Practice quiz"
+    And I should not see "Edit questions"
 
   @javascript
   Scenario: The question bank filters work on the questions page

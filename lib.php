@@ -208,3 +208,122 @@ function interactivebook_pluginfile($course, $cm, $context, $filearea, $args, $f
 
     send_stored_file($file, null, 0, $forcedownload, $options);
 }
+
+/**
+ * Serves files used by a question in a learner's quiz attempt, such as images in the question text.
+ *
+ * Called by question_pluginfile() for question usages that belong to this plugin. Learners may
+ * see files of their own attempts; teachers who can edit the book may see any attempt's files.
+ *
+ * @param stdClass $course The course record.
+ * @param context $context The context the file belongs to.
+ * @param string $component The component the file belongs to.
+ * @param string $filearea The file area.
+ * @param int $qubaid The question usage id.
+ * @param int $slot The slot in the usage.
+ * @param array $args The remaining path.
+ * @param bool $forcedownload Whether the file should be downloaded rather than shown.
+ * @param array $options Extra options for send_stored_file().
+ * @return void The file is sent and the script ends, or "not found" is sent.
+ */
+function interactivebook_question_pluginfile(
+    $course,
+    $context,
+    $component,
+    $filearea,
+    $qubaid,
+    $slot,
+    $args,
+    $forcedownload,
+    array $options = []
+) {
+    global $DB, $USER;
+
+    $attempt = $DB->get_record(\mod_interactivebook\local\attempts::TABLE, ['uniqueid' => $qubaid]);
+    if (!$attempt) {
+        send_file_not_found();
+    }
+    $bookid = $DB->get_field_sql(
+        "SELECT c.bookid
+           FROM {interactivebook_quizzes} z
+           JOIN {interactivebook_items} i ON i.id = z.itemid
+           JOIN {interactivebook_chapters} c ON c.id = i.chapterid
+          WHERE z.id = ?",
+        [$attempt->quizid]
+    );
+    if (!$bookid) {
+        send_file_not_found();
+    }
+    [$bookcourse, $cm] = get_course_and_cm_from_instance($bookid, 'interactivebook');
+    require_login($bookcourse, false, $cm);
+    $modcontext = context_module::instance($cm->id);
+
+    $own = (int) $attempt->userid === (int) $USER->id && has_capability('mod/interactivebook:attempt', $modcontext);
+    if (!$own && !has_capability('mod/interactivebook:edit', $modcontext)) {
+        send_file_not_found();
+    }
+
+    $book = $DB->get_record('interactivebook', ['id' => $bookid], '*', MUST_EXIST);
+    $attempts = new \mod_interactivebook\local\attempts($book, $modcontext);
+    $quba = $attempts->load_usage($attempt);
+    if (!$quba->check_file_access($slot, $attempts->get_display_options(), $component, $filearea, $args, $forcedownload)) {
+        send_file_not_found();
+    }
+
+    $fullpath = '/' . $context->id . '/' . $component . '/' . $filearea . '/' . implode('/', $args);
+    $file = get_file_storage()->get_file_by_hash(sha1($fullpath));
+    if (!$file || $file->is_directory()) {
+        send_file_not_found();
+    }
+    send_stored_file($file, 0, 0, $forcedownload, $options);
+}
+
+/**
+ * Adds the book's options to the course reset form.
+ *
+ * @param MoodleQuickForm $mform The reset form.
+ * @return void
+ */
+function interactivebook_reset_course_form_definition($mform) {
+    $mform->addElement('header', 'interactivebookheader', get_string('modulenameplural', 'mod_interactivebook'));
+    $mform->addElement('advcheckbox', 'reset_interactivebook_attempts', get_string('resetattempts', 'mod_interactivebook'));
+}
+
+/**
+ * Returns the default values of the book's course reset options.
+ *
+ * @param stdClass $course The course.
+ * @return array Option name => default value.
+ */
+function interactivebook_reset_course_form_defaults($course) {
+    return ['reset_interactivebook_attempts' => 1];
+}
+
+/**
+ * Deletes learners' data from all books in a course when the course is reset.
+ *
+ * @param stdClass $data The reset form data, with courseid.
+ * @return array Status rows for the reset report.
+ */
+function interactivebook_reset_userdata($data) {
+    global $DB;
+
+    $status = [];
+    if (empty($data->reset_interactivebook_attempts)) {
+        return $status;
+    }
+    $books = $DB->get_records('interactivebook', ['course' => $data->courseid]);
+    foreach ($books as $book) {
+        $cm = get_coursemodule_from_instance('interactivebook', $book->id, $data->courseid, false, IGNORE_MISSING);
+        if (!$cm) {
+            continue;
+        }
+        (new \mod_interactivebook\local\attempts($book, context_module::instance($cm->id)))->delete_all();
+    }
+    $status[] = [
+        'component' => get_string('modulenameplural', 'mod_interactivebook'),
+        'item' => get_string('resetattempts', 'mod_interactivebook'),
+        'error' => false,
+    ];
+    return $status;
+}

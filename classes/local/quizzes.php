@@ -257,7 +257,7 @@ class quizzes {
     }
 
     /**
-     * Deletes the quiz of an item, with its slots and question references.
+     * Deletes the quiz of an item, with its slots, question references and attempts.
      *
      * Questions stay in their banks. Used when a quiz item or its chapter is deleted.
      *
@@ -270,18 +270,20 @@ class quizzes {
         if (!$quiz) {
             return;
         }
+        (new attempts($this->book, $this->context))->delete_for_quiz($quiz->id);
         $this->delete_references(array_keys($this->get_slot_ids($quiz->id)));
         $DB->delete_records(self::SLOTS, ['quizid' => $quiz->id]);
         $DB->delete_records(self::TABLE, ['id' => $quiz->id]);
     }
 
     /**
-     * Deletes every quiz in the book. Used when the book is deleted.
+     * Deletes every quiz in the book, with learners' attempts. Used when the book is deleted.
      *
      * @return void
      */
     public function delete_all(): void {
         global $DB;
+        (new attempts($this->book, $this->context))->delete_all();
         $DB->delete_records('question_references', [
             'usingcontextid' => $this->context->id,
             'component' => 'mod_interactivebook',
