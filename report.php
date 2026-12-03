@@ -124,7 +124,12 @@ if (!$quiz) {
 echo $OUTPUT->heading(format_string($quiz->name));
 echo html_writer::tag('p', s(\mod_interactivebook\local\quizzes::describe_grading($quiz)), ['class' => 'text-muted']);
 
-$actions = '';
+$statsurl = new moodle_url('/mod/interactivebook/statistics.php', ['id' => $cm->id, 'quizid' => $quiz->id]);
+$actions = html_writer::link(
+    $statsurl,
+    get_string('statistics', 'mod_interactivebook'),
+    ['class' => 'btn btn-secondary btn-sm me-2']
+);
 if (has_capability('mod/interactivebook:manageoverrides', $context)) {
     $overridesurl = new moodle_url('/mod/interactivebook/overrides.php', ['id' => $cm->id, 'quizid' => $quiz->id]);
     $actions .= html_writer::link(
