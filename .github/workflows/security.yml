@@ -66,8 +66,15 @@ jobs:
           DB: pgsql
           MOODLE_BRANCH: MOODLE_500_STABLE
 
+      # moodle-plugin-ci only sets up test databases, so install an ordinary site as well.
+      - name: Install the Moodle site
+        run: >
+          php moodle/admin/cli/install_database.php --agree-license --lang=en
+          --fullname="Security scan" --shortname="Scan"
+          --adminuser=admin --adminpass="Scan-admin-1" --adminemail=admin@example.com
+
       - name: Install Psalm
-        run: composer require -n --working-dir=psalm "vimeo/psalm:^6"
+        run: mkdir psalm && composer require -n --working-dir=psalm "vimeo/psalm:^6"
 
       - name: Psalm taint analysis
         run: |
@@ -116,6 +123,13 @@ jobs:
         env:
           DB: pgsql
           MOODLE_BRANCH: MOODLE_500_STABLE
+
+      # moodle-plugin-ci only sets up test databases, so install an ordinary site as well.
+      - name: Install the Moodle site
+        run: >
+          php moodle/admin/cli/install_database.php --agree-license --lang=en
+          --fullname="Security scan" --shortname="Scan"
+          --adminuser=admin --adminpass="Scan-admin-1" --adminemail=admin@example.com
 
       - name: Build a test course and start the site
         run: |
