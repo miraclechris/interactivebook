@@ -312,6 +312,9 @@ final class backup_restore_test extends \advanced_testcase {
         $item = $generator->create_quiz_item(['chapterid' => $chapter->id, 'questionids' => [$tf->id]]);
         $quiz = $DB->get_record('interactivebook_quizzes', ['itemid' => $item->id]);
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $group = $this->getDataGenerator()->create_group(['courseid' => $course->id, 'name' => 'Extra time']);
+        $generator->create_override(['quizid' => $quiz->id, 'userid' => $student->id, 'maxattempts' => 4]);
+        $generator->create_override(['quizid' => $quiz->id, 'groupid' => $group->id, 'timelimit' => 1200]);
 
         $attempts = new \mod_interactivebook\local\attempts($book, \context_module::instance($book->cmid));
         $attempt = $attempts->start($quiz->id, $student->id);
@@ -357,6 +360,16 @@ final class backup_restore_test extends \advanced_testcase {
               WHERE c.bookid = ?",
             [$newbook->id]
         );
+        // Overrides are kept, pointing at the restored group.
+        $this->assertEquals(4, $DB->get_field('interactivebook_overrides', 'maxattempts', [
+            'quizid' => $newquizid,
+            'userid' => $student->id,
+        ]));
+        $newgroupid = $DB->get_field('groups', 'id', ['courseid' => $newcourseid, 'name' => 'Extra time']);
+        $this->assertEquals(1200, $DB->get_field('interactivebook_overrides', 'timelimit', [
+            'quizid' => $newquizid,
+            'groupid' => $newgroupid,
+        ]));
         $restored = $newattempts->get_current($newquizid, $student->id);
         $this->assertNotNull($restored);
         $this->assertNotEquals($attempt->uniqueid, $restored->uniqueid);

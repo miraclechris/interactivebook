@@ -501,6 +501,7 @@ class quizzes {
         (new attempts($this->book, $this->context))->delete_for_quiz($quiz->id);
         (new grading($this->book, $this->context))->delete_item($quiz);
         feedback::delete_for_quizzes([$quiz->id]);
+        overrides::delete_for_quizzes([$quiz->id]);
         $this->delete_references(array_keys($this->get_slot_ids($quiz->id)));
         $DB->delete_records(self::SLOTS, ['quizid' => $quiz->id]);
         $DB->delete_records(self::TABLE, ['id' => $quiz->id]);
@@ -530,6 +531,7 @@ class quizzes {
         if ($quizids) {
             [$insql, $params] = $DB->get_in_or_equal($quizids);
             feedback::delete_for_quizzes($quizids);
+            overrides::delete_for_quizzes($quizids);
             $DB->delete_records_select(self::SLOTS, "quizid $insql", $params);
             $DB->delete_records_select(self::TABLE, "id $insql", $params);
         }

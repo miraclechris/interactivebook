@@ -110,6 +110,14 @@ if (!$quiz) {
 echo $OUTPUT->heading(format_string($quiz->name));
 echo html_writer::tag('p', s(\mod_interactivebook\local\quizzes::describe_grading($quiz)), ['class' => 'text-muted']);
 
+if (has_capability('mod/interactivebook:manageoverrides', $context)) {
+    $overridesurl = new moodle_url('/mod/interactivebook/overrides.php', ['id' => $cm->id, 'quizid' => $quiz->id]);
+    echo html_writer::div(
+        html_writer::link($overridesurl, get_string('overrides', 'mod_interactivebook'), ['class' => 'btn btn-secondary btn-sm']),
+        'mb-3'
+    );
+}
+
 groups_print_activity_menu($cm, $PAGE->url);
 $groupid = $report->get_group();
 

@@ -496,7 +496,7 @@ class items {
      * @return string HTML.
      */
     protected function format_quiz(stdClass $item, bool $editing): string {
-        global $OUTPUT, $USER;
+        global $DB, $OUTPUT, $USER;
 
         $manager = new quizzes($this->book, $this->context);
         $quiz = $manager->get_for_item($item->id);
@@ -528,6 +528,7 @@ class items {
                 'missing' => !quizzes::is_usable($slot),
             ];
         }
+        $canoverride = has_capability('mod/interactivebook:manageoverrides', $this->context);
         return $OUTPUT->render_from_template('mod_interactivebook/quiz_summary', [
             'name' => format_string($quiz->name, true, ['context' => $this->context, 'escape' => false]),
             'typelabel' => get_string($quiz->graded ? 'gradedquiz' : 'practicequiz', 'mod_interactivebook'),
@@ -536,6 +537,11 @@ class items {
             'timing' => implode(' ', quizzes::describe_timing($quiz)),
             'questions' => $questions,
             'hasquestions' => !empty($questions),
+            'overridesurl' => $canoverride ? (new \moodle_url('/mod/interactivebook/overrides.php', [
+                'id' => $this->context->instanceid,
+                'quizid' => $quiz->id,
+            ]))->out(false) : null,
+            'overridecount' => $canoverride ? $DB->count_records(overrides::TABLE, ['quizid' => $quiz->id]) : 0,
             'questionsurl' => (new \moodle_url('/mod/interactivebook/questions.php', [
                 'cmid' => $this->context->instanceid,
                 'itemid' => $item->id,

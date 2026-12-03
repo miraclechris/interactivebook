@@ -20,6 +20,7 @@ use context_module;
 use mod_interactivebook\local\attempts;
 use mod_interactivebook\local\feedback;
 use mod_interactivebook\local\gradeitems;
+use mod_interactivebook\local\overrides;
 use mod_interactivebook\local\grading;
 use mod_interactivebook\local\quizzes;
 use mod_interactivebook\local\review_options;
@@ -83,6 +84,8 @@ class practice_quiz implements renderable, templatable {
      * @return array
      */
     public function export_for_template(renderer_base $output): array {
+        // The learner's own dates, time limit and attempts, if they have overrides.
+        $this->quiz = (new overrides($this->book, $this->context))->apply($this->quiz, $this->userid);
         $quiz = $this->quiz;
         $graded = !empty($quiz->graded);
         $deferred = $quiz->behaviour === 'deferredfeedback';
