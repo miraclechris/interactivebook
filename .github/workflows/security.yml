@@ -133,15 +133,17 @@ jobs:
 
       - name: Build a test course and start the site
         run: |
-          sed -i "s#^\$CFG->wwwroot *=.*#\$CFG->wwwroot = 'http://localhost:8080';#" moodle/config.php
+          # Port 8000, because ZAP's own proxy listens on 8080 on the host network.
+          sed -i "s#^\$CFG->wwwroot *=.*#\$CFG->wwwroot = 'http://localhost:8000';#" moodle/config.php
+          php moodle/admin/cli/purge_caches.php
           # Moodle prints notices (such as "Not sending email") while it builds the course, so keep only our lines.
           php plugin/.github/security/zap_setup.php $GITHUB_WORKSPACE/moodle/config.php > /tmp/zap-setup.txt
           cat /tmp/zap-setup.txt
           grep '^ZAP_[A-Z]*=[0-9]*$' /tmp/zap-setup.txt >> $GITHUB_ENV
           cd moodle
-          PHP_CLI_SERVER_WORKERS=4 nohup php -d expose_php=0 -S localhost:8080 > /tmp/php-server.log 2>&1 &
+          PHP_CLI_SERVER_WORKERS=4 nohup php -d expose_php=0 -S localhost:8000 > /tmp/php-server.log 2>&1 &
           sleep 3
-          curl -sf -o /dev/null http://localhost:8080/login/index.php
+          curl -sf -o /dev/null http://localhost:8000/login/index.php
 
       - name: Install Playwright for logging in
         run: |
