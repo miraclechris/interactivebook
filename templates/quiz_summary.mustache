@@ -17,7 +17,7 @@
 {{!
     @template mod_interactivebook/quiz_summary
 
-    A quiz item as teachers see it in a chapter, until learners can take quizzes.
+    A quiz item as teachers see it in a chapter in edit mode.
 
     Context variables required for this template:
     * name - Quiz name.
@@ -44,7 +44,6 @@
         {{^hasquestions}}
         <p>{{#str}} noquestionsyet, mod_interactivebook {{/str}}</p>
         {{/hasquestions}}
-        <p class="small text-muted mb-2">{{#str}} quiznotyetforlearners, mod_interactivebook {{/str}}</p>
         <a class="btn btn-secondary btn-sm" href="{{questionsurl}}">{{#str}} managequestions, mod_interactivebook {{/str}}</a>
     </div>
 </div>

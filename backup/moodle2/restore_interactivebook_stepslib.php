@@ -27,6 +27,9 @@
  * Reads interactivebook.xml and recreates the activity.
  */
 class restore_interactivebook_activity_structure_step extends restore_questions_activity_structure_step {
+    /** @var stdClass|null The attempt being restored, waiting for its question usage. */
+    protected $currentattempt = null;
+
     /**
      * Declares the paths to process.
      *
@@ -45,6 +48,15 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
         );
         $paths[] = $slot;
         $this->add_question_references($slot, $paths);
+
+        if ($this->get_setting_value('userinfo')) {
+            $attempt = new restore_path_element(
+                'interactivebook_attempt',
+                '/activity/interactivebook/chapters/chapter/items/item/quiz/attempts/attempt'
+            );
+            $paths[] = $attempt;
+            $this->add_question_usages($attempt, $paths);
+        }
 
         return $this->prepare_activity_structure($paths);
     }
@@ -155,12 +167,35 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
     }
 
     /**
-     * Records a restored question usage. Learner attempts are not restored yet, so there are none.
+     * Reads one learner's quiz attempt. Attempts of users not in the restore are skipped.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    protected function process_interactivebook_attempt($data) {
+        $data = (object) $data;
+        $data->quizid = $this->get_new_parentid('interactivebook_quiz');
+        $data->userid = $this->get_mappingid('user', $data->userid, 0);
+        // The attempt is saved in inform_new_usage_id(), once its question usage is restored.
+        $this->currentattempt = $data->userid ? $data : null;
+    }
+
+    /**
+     * Saves the attempt being restored, now that its question usage has its new id.
      *
      * @param int $newusageid The new usage id.
      * @return void
      */
     protected function inform_new_usage_id($newusageid) {
+        global $DB;
+
+        $data = $this->currentattempt;
+        if ($data === null) {
+            return;
+        }
+        $data->uniqueid = $newusageid;
+        $DB->insert_record('interactivebook_attempts', $data);
+        $this->currentattempt = null;
     }
 
     /**

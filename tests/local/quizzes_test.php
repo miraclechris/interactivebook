@@ -26,6 +26,7 @@ namespace mod_interactivebook\local;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(quizzes::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(items::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_interactivebook\output\practice_quiz::class)]
 #[\PHPUnit\Framework\Attributes\CoversFunction('interactivebook_delete_instance')]
 final class quizzes_test extends \advanced_testcase {
     /** @var \stdClass The course. */
@@ -151,7 +152,7 @@ final class quizzes_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('question', ['id' => $tf->id]));
         $slots = $this->manager()->get_slots($this->manager()->get_for_item($item->id)->id);
         $this->assertNull(reset($slots)->questionid);
-        $html = (new items($this->book, $this->context))->format($item);
+        $html = (new items($this->book, $this->context))->format($item, true);
         $this->assertStringContainsString(get_string('questionmissing', 'mod_interactivebook'), $html);
     }
 
@@ -170,7 +171,7 @@ final class quizzes_test extends \advanced_testcase {
     }
 
     /**
-     * Teachers see the quiz and its questions; learners see nothing until they can take quizzes.
+     * In edit mode teachers see the questions; otherwise everyone gets the quiz to try.
      */
     public function test_format(): void {
         [$tf, $sa] = $this->questions;
@@ -181,15 +182,41 @@ final class quizzes_test extends \advanced_testcase {
         ]);
         $items = new items($this->book, $this->context);
 
-        $html = $items->format($item);
+        $html = $items->format($item, true);
         $this->assertStringContainsString('Cells &amp; membranes', $html);
         $this->assertStringNotContainsString('&amp;amp;', $html);
         $this->assertStringContainsString('<li>TF</li>', $html);
         $this->assertStringContainsString('/mod/interactivebook/questions.php?', $html);
 
+        // Out of edit mode, a teacher gets the practice quiz like a learner.
+        $html = $items->format($item, false);
+        $this->assertStringContainsString('name="action" value="start"', $html);
+        $this->assertStringNotContainsString('<li>TF</li>', $html);
+
+        // A learner never gets the summary, even if asked for edit mode.
         $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
         $this->setUser($student);
-        $this->assertSame('', $items->format($item));
+        $html = $items->format($item, true);
+        $this->assertStringContainsString(get_string('practicequestioncount', 'mod_interactivebook', 2), $html);
+        $this->assertStringNotContainsString('questions.php', $html);
+
+        // Once started, the questions show inline in a form, each with a Check button.
+        $quiz = $this->manager()->get_for_item($item->id);
+        $attempt = (new attempts($this->book, $this->context))->start($quiz->id, $student->id);
+        $html = $items->format($item);
+        $this->assertStringContainsString('name="attemptid" value="' . $attempt->id . '"', $html);
+        $this->assertStringContainsString('name="slots" value="1,2"', $html);
+        $this->assertStringContainsString('id="question-' . $attempt->uniqueid . '-1"', $html);
+        $this->assertStringContainsString(get_string('check', 'question'), $html);
+        $this->assertStringContainsString(get_string('startagain', 'mod_interactivebook'), $html);
+
+        // Without the capability to try quizzes, only the name shows.
+        $role = $this->getDataGenerator()->create_role();
+        $this->getDataGenerator()->role_assign($role, $student->id, $this->context->id);
+        assign_capability('mod/interactivebook:attempt', CAP_PROHIBIT, $role, $this->context->id);
+        $html = $items->format($item);
+        $this->assertStringContainsString(get_string('cannotattempt', 'mod_interactivebook'), $html);
+        $this->assertStringNotContainsString('<form', $html);
     }
 
     /**

@@ -1,0 +1,85 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_interactivebook/practice_quiz
+
+    A practice quiz in a chapter, as a learner sees it.
+
+    Context variables required for this template:
+    * itemid - The quiz item id, used for the anchor.
+    * name - Quiz name.
+    * actionurl, cmid, sesskey - Where the forms post.
+    * cannotattempt - True if the user may not try quizzes.
+    * noquestions - True if the quiz has no questions to try.
+    * start - Present before the learner starts: questioncount.
+    * attempt - Present once started: attemptid, formid, slots, questions (HTML), outofdate, score.
+
+    Example context (json):
+    {
+        "itemid": 3,
+        "name": "Check your understanding",
+        "actionurl": "#",
+        "cmid": 5,
+        "sesskey": "abc",
+        "start": {"questioncount": "3 questions"}
+    }
+}}
+<div class="card mod_interactivebook-quiz mod_interactivebook-practice mb-3" id="mod_interactivebook-quiz-{{itemid}}">
+    <div class="card-body">
+        <div class="text-muted small">{{#str}} practicequiz, mod_interactivebook {{/str}}</div>
+        <h4 class="h5">{{name}}</h4>
+        {{#cannotattempt}}
+        <p class="mb-0">{{#str}} cannotattempt, mod_interactivebook {{/str}}</p>
+        {{/cannotattempt}}
+        {{#noquestions}}
+        <p class="mb-0">{{#str}} noquestionsyet, mod_interactivebook {{/str}}</p>
+        {{/noquestions}}
+        {{#start}}
+        <p>{{questioncount}} {{#str}} practiceintro, mod_interactivebook {{/str}}</p>
+        <form method="post" action="{{actionurl}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="id" value="{{cmid}}">
+            <input type="hidden" name="itemid" value="{{itemid}}">
+            <input type="hidden" name="action" value="start">
+            <button type="submit" class="btn btn-primary">{{#str}} startpractice, mod_interactivebook {{/str}}</button>
+        </form>
+        {{/start}}
+        {{#attempt}}
+        {{#outofdate}}
+        <div class="alert alert-info">{{#str}} quizchanged, mod_interactivebook {{/str}}</div>
+        {{/outofdate}}
+        <form method="post" action="{{actionurl}}" enctype="multipart/form-data" id="{{formid}}" accept-charset="utf-8">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="id" value="{{cmid}}">
+            <input type="hidden" name="attemptid" value="{{attemptid}}">
+            <input type="hidden" name="slots" value="{{slots}}">
+            <input type="hidden" name="action" value="process">
+            {{{questions}}}
+        </form>
+        {{#score}}
+        <p class="mod_interactivebook-score fw-bold">{{score}}</p>
+        {{/score}}
+        <form method="post" action="{{actionurl}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="id" value="{{cmid}}">
+            <input type="hidden" name="itemid" value="{{itemid}}">
+            <input type="hidden" name="action" value="restart">
+            <button type="submit" class="btn btn-secondary">{{#str}} startagain, mod_interactivebook {{/str}}</button>
+        </form>
+        {{/attempt}}
+    </div>
+</div>

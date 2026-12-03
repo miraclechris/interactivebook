@@ -60,7 +60,8 @@ class behat_mod_interactivebook_generator extends behat_generator_base {
     }
 
     /**
-     * Turns the book and chapter names of a quiz into a chapter id.
+     * Turns the book and chapter names of a quiz into a chapter id, and its optional
+     * comma-separated question names into question ids.
      *
      * @param array $data The row data.
      * @return array
@@ -75,6 +76,17 @@ class behat_mod_interactivebook_generator extends behat_generator_base {
             MUST_EXIST
         );
         unset($data['book'], $data['chapter']);
+        if (!empty($data['questions'])) {
+            $data['questionids'] = [];
+            foreach (array_map('trim', explode(',', $data['questions'])) as $name) {
+                $ids = $DB->get_fieldset_select('question', 'id', 'name = ?', [$name]);
+                if (!$ids) {
+                    throw new coding_exception('No question called ' . $name);
+                }
+                $data['questionids'][] = max($ids);
+            }
+        }
+        unset($data['questions']);
         return $data;
     }
 }

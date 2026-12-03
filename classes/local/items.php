@@ -427,10 +427,13 @@ class items {
     /**
      * Returns an item's content as HTML, ready to show.
      *
+     * Call it before the page header is printed: quizzes add their JavaScript to the page.
+     *
      * @param stdClass $item The item.
+     * @param bool $editing True when the user is editing the book, so quizzes show as a summary.
      * @return string
      */
-    public function format(stdClass $item): string {
+    public function format(stdClass $item, bool $editing = false): string {
         if ($item->type === self::TYPE_H5P) {
             return $this->format_h5p($item);
         }
@@ -438,7 +441,7 @@ class items {
             return $this->format_link($item);
         }
         if ($item->type === self::TYPE_QUIZ) {
-            return $this->format_quiz($item);
+            return $this->format_quiz($item, $editing);
         }
 
         $content = file_rewrite_pluginfile_urls(
@@ -480,20 +483,29 @@ class items {
     /**
      * Returns a quiz item.
      *
-     * Learners cannot take quizzes yet, so they see nothing. Editors see the quiz name and
-     * its questions, with a link to manage them.
+     * In edit mode, teachers see a summary of the questions with a link to manage them. Everyone
+     * else, teachers included, gets the quiz to try.
      *
      * @param stdClass $item The item.
-     * @return string HTML, or an empty string for learners.
+     * @param bool $editing True when the user is editing the book.
+     * @return string HTML.
      */
-    protected function format_quiz(stdClass $item): string {
-        global $OUTPUT;
+    protected function format_quiz(stdClass $item, bool $editing): string {
+        global $OUTPUT, $USER;
 
-        if (!has_capability('mod/interactivebook:edit', $this->context)) {
-            return '';
-        }
         $manager = new quizzes($this->book, $this->context);
         $quiz = $manager->get_for_item($item->id);
+
+        if (!$editing || !has_capability('mod/interactivebook:edit', $this->context)) {
+            return $OUTPUT->render(new \mod_interactivebook\output\practice_quiz(
+                $this->book,
+                $this->context,
+                $item,
+                $quiz,
+                (int) $USER->id
+            ));
+        }
+
         $questions = [];
         foreach ($manager->get_slots($quiz->id) as $slot) {
             $questions[] = [

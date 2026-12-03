@@ -50,6 +50,10 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $quiz = new backup_nested_element('quiz', ['id'], ['name', 'timecreated', 'timemodified']);
         $slots = new backup_nested_element('slots');
         $slot = new backup_nested_element('slot', ['id'], ['slot', 'maxmark']);
+        $attempts = new backup_nested_element('attempts');
+        $attempt = new backup_nested_element('attempt', ['id'], [
+            'userid', 'attempt', 'uniqueid', 'state', 'timestart', 'timemodified', 'timefinish',
+        ]);
 
         $book->add_child($chapters);
         $chapters->add_child($chapter);
@@ -60,12 +64,21 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $slots->add_child($slot);
         // Each slot's question_references row, as the core Quiz does.
         $this->add_question_references($slot, 'mod_interactivebook', 'slot');
+        $quiz->add_child($attempts);
+        $attempts->add_child($attempt);
+        // Each attempt's question usage, with the learner's answers.
+        $this->add_question_usages($attempt, 'uniqueid');
 
         $book->set_source_table('interactivebook', ['id' => backup::VAR_ACTIVITYID]);
         $chapter->set_source_table('interactivebook_chapters', ['bookid' => backup::VAR_PARENTID], 'sortorder ASC');
         $item->set_source_table('interactivebook_items', ['chapterid' => backup::VAR_PARENTID], 'sortorder ASC');
         $quiz->set_source_table('interactivebook_quizzes', ['itemid' => backup::VAR_PARENTID]);
         $slot->set_source_table('interactivebook_slots', ['quizid' => backup::VAR_PARENTID], 'slot ASC');
+        if ($this->get_setting_value('userinfo')) {
+            $attempt->set_source_table('interactivebook_attempts', ['quizid' => backup::VAR_PARENTID], 'id ASC');
+        }
+
+        $attempt->annotate_ids('user', 'userid');
 
         $book->annotate_files('mod_interactivebook', 'intro', null);
         $item->annotate_files('mod_interactivebook', 'item', 'id');
