@@ -80,8 +80,8 @@ jobs:
         run: |
           cd plugin/.github/security
           sed "s#@DIRROOT@#$GITHUB_WORKSPACE/moodle#g" psalm.xml > psalm.ci.xml
-          php -d memory_limit=6G $GITHUB_WORKSPACE/psalm/vendor/bin/psalm --config=psalm.ci.xml \
-            --taint-analysis --no-cache --threads=4 --no-progress --output-format=github
+          php -d memory_limit=4G $GITHUB_WORKSPACE/psalm/vendor/bin/psalm --config=psalm.ci.xml \
+            --taint-analysis --no-cache --threads=1 --no-progress --output-format=github
         env:
           MOODLE_CONFIG: ${{ github.workspace }}/moodle/config.php
 
