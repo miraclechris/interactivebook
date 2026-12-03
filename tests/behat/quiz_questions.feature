@@ -68,3 +68,21 @@ Feature: Add a quiz with questions from the question bank to a chapter
     And I click on "Select" "checkbox" in the "Membrane role" "table_row"
     And I press "Add selected questions"
     And I should see "Membrane role" in the "#mod_interactivebook-slots" "css_element"
+
+  @javascript
+  Scenario: A teacher writes a new question from the questions page and it joins the quiz
+    Given the following "mod_interactivebook > quizzes" exist:
+      | book         | chapter | name  |
+      | Cell biology | Cells   | Check |
+    And I am on the "Cell biology" "interactivebook activity" page logged in as teacher1
+    And I turn editing mode on
+    When I click on "Edit questions" "link"
+    And I press "Create a new question ..."
+    And I set the field "item_qtype_truefalse" to "1"
+    And I click on "Add" "button" in the "Choose a question type to add" "dialogue"
+    And I set the following fields to these values:
+      | Question name | Mitochondria              |
+      | Question text | Mitochondria make energy. |
+    And I press "id_submitbutton"
+    Then I should see "Questions added: 1"
+    And I should see "Mitochondria" in the "#mod_interactivebook-slots" "css_element"
