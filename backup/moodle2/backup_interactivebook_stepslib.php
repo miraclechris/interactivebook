@@ -47,12 +47,14 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
             'sortorder', 'type', 'content', 'contentformat', 'linkcmid', 'timecreated', 'timemodified',
         ]);
 
-        $quiz = new backup_nested_element('quiz', ['id'], ['name', 'timecreated', 'timemodified']);
+        $quiz = new backup_nested_element('quiz', ['id'], [
+            'name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'itemnumber', 'timecreated', 'timemodified',
+        ]);
         $slots = new backup_nested_element('slots');
         $slot = new backup_nested_element('slot', ['id'], ['slot', 'maxmark']);
         $attempts = new backup_nested_element('attempts');
         $attempt = new backup_nested_element('attempt', ['id'], [
-            'userid', 'attempt', 'uniqueid', 'state', 'timestart', 'timemodified', 'timefinish',
+            'userid', 'attempt', 'uniqueid', 'state', 'timestart', 'timemodified', 'timefinish', 'graded', 'fraction',
         ]);
 
         $book->add_child($chapters);

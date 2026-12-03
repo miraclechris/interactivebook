@@ -98,12 +98,14 @@ function interactivebook_delete_instance($id): bool {
 
     // Questions in the book's own bank and files are removed with the module context, so only
     // the records and the references to questions in other banks need deleting here.
+    $book = $DB->get_record('interactivebook', ['id' => $id]);
     $cm = get_coursemodule_from_instance('interactivebook', $id, 0, false, IGNORE_MISSING);
     $context = $cm ? context_module::instance($cm->id, IGNORE_MISSING) : false;
     if ($context) {
-        $book = $DB->get_record('interactivebook', ['id' => $id]);
         (new \mod_interactivebook\local\quizzes($book, $context))->delete_all();
     }
+    // Each graded quiz's gradebook item.
+    (new \mod_interactivebook\local\gradeitems($book))->delete_all();
     $chapterids = $DB->get_fieldset_select('interactivebook_chapters', 'id', 'bookid = ?', [$id]);
     if ($chapterids) {
         [$insql, $params] = $DB->get_in_or_equal($chapterids);
@@ -279,6 +281,70 @@ function interactivebook_question_pluginfile(
 }
 
 /**
+ * Returns the module context of a book, or null if its course module is missing.
+ *
+ * @param stdClass $book The interactivebook record.
+ * @return context_module|null
+ */
+function interactivebook_get_context(stdClass $book): ?context_module {
+    $cm = get_coursemodule_from_instance('interactivebook', $book->id, $book->course, false, IGNORE_MISSING);
+    return $cm ? context_module::instance($cm->id) : null;
+}
+
+/**
+ * Brings the gradebook items of a book's graded quizzes up to date.
+ *
+ * Each graded quiz has its own item. The gradebook calls this, with interactivebook_update_grades(),
+ * when it needs the book's grades worked out again.
+ *
+ * @param stdClass $book The interactivebook record.
+ * @param mixed $grades Unused. Grades are sent by interactivebook_update_grades().
+ * @return int GRADE_UPDATE_OK.
+ */
+function interactivebook_grade_item_update($book, $grades = null) {
+    global $CFG, $DB;
+    require_once($CFG->libdir . '/gradelib.php');
+
+    $book = $DB->get_record('interactivebook', ['id' => $book->id], '*', MUST_EXIST);
+    $context = interactivebook_get_context($book);
+    if ($context) {
+        $gradeitems = new \mod_interactivebook\local\gradeitems($book);
+        foreach ((new \mod_interactivebook\local\grading($book, $context))->get_quizzes() as $quiz) {
+            if ($quiz->graded && $quiz->itemnumber) {
+                $gradeitems->update((int) $quiz->itemnumber, $quiz->name, (float) $quiz->grade);
+            }
+        }
+    }
+    return GRADE_UPDATE_OK;
+}
+
+/**
+ * Sends learners' grades for a book's graded quizzes to the gradebook.
+ *
+ * @param stdClass $book The interactivebook record.
+ * @param int $userid One learner, or 0 for everyone.
+ * @param bool $nullifnone Unused: a learner with no submitted attempt has no grade anyway.
+ * @return void
+ */
+function interactivebook_update_grades($book, $userid = 0, $nullifnone = true) {
+    global $DB;
+
+    $book = $DB->get_record('interactivebook', ['id' => $book->id], '*', MUST_EXIST);
+    $context = interactivebook_get_context($book);
+    if (!$context) {
+        return;
+    }
+    $grading = new \mod_interactivebook\local\grading($book, $context);
+    foreach ($grading->get_quizzes() as $quiz) {
+        if ($userid) {
+            $grading->update_user($quiz, (int) $userid);
+        } else {
+            $grading->update_all($quiz);
+        }
+    }
+}
+
+/**
  * Adds the book's options to the course reset form.
  *
  * @param MoodleQuickForm $mform The reset form.
@@ -318,7 +384,17 @@ function interactivebook_reset_userdata($data) {
         if (!$cm) {
             continue;
         }
-        (new \mod_interactivebook\local\attempts($book, context_module::instance($cm->id)))->delete_all();
+        $context = context_module::instance($cm->id);
+        (new \mod_interactivebook\local\attempts($book, $context))->delete_all();
+        // Grades come from the attempts, so they go too, unless the whole gradebook is being reset anyway.
+        if (empty($data->reset_gradebook_grades)) {
+            $gradeitems = new \mod_interactivebook\local\gradeitems($book);
+            foreach ((new \mod_interactivebook\local\grading($book, $context))->get_quizzes() as $quiz) {
+                if ($quiz->itemnumber) {
+                    $gradeitems->reset((int) $quiz->itemnumber);
+                }
+            }
+        }
     }
     $status[] = [
         'component' => get_string('modulenameplural', 'mod_interactivebook'),

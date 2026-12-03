@@ -21,7 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/formslib.php');
 
 /**
- * Form for adding a quiz to a chapter or renaming it.
+ * Form for a quiz's settings: its name, whether it is graded, and how it is attempted.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -48,11 +48,43 @@ class quiz_item_form extends \moodleform {
         $mform->addRule('name', null, 'required', null, 'client');
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
 
+        $mform->addElement('select', 'graded', get_string('quizgraded', 'mod_interactivebook'), [
+            0 => get_string('quizgradedno', 'mod_interactivebook'),
+            1 => get_string('quizgradedyes', 'mod_interactivebook'),
+        ]);
+        $mform->addHelpButton('graded', 'quizgraded', 'mod_interactivebook');
+        $mform->setDefault('graded', 0);
+
+        $mform->addElement('select', 'behaviour', get_string('quizbehaviour', 'mod_interactivebook'), [
+            'interactive' => get_string('quizbehaviourinteractive', 'mod_interactivebook'),
+            'deferredfeedback' => get_string('quizbehaviourdeferred', 'mod_interactivebook'),
+        ]);
+        $mform->addHelpButton('behaviour', 'quizbehaviour', 'mod_interactivebook');
+        $mform->setDefault('behaviour', \mod_interactivebook\local\attempts::PRACTICE_BEHAVIOUR);
+
+        $mform->addElement('float', 'grade', get_string('maximumgrade'));
+        $mform->setDefault('grade', 10);
+        $mform->hideIf('grade', 'graded', 'eq', 0);
+
+        $attemptoptions = [0 => get_string('unlimited')];
+        for ($i = 1; $i <= 10; $i++) {
+            $attemptoptions[$i] = $i;
+        }
+        $mform->addElement('select', 'maxattempts', get_string('attemptsallowed', 'mod_interactivebook'), $attemptoptions);
+        $mform->setDefault('maxattempts', 0);
+        $mform->hideIf('maxattempts', 'graded', 'eq', 0);
+
+        $methods = \mod_interactivebook\local\grading::get_methods();
+        $mform->addElement('select', 'grademethod', get_string('grademethod', 'mod_interactivebook'), $methods);
+        $mform->addHelpButton('grademethod', 'grademethod', 'mod_interactivebook');
+        $mform->setDefault('grademethod', \mod_interactivebook\local\grading::HIGHEST);
+        $mform->hideIf('grademethod', 'graded', 'eq', 0);
+
         $this->add_action_buttons(true, get_string('savechanges'));
     }
 
     /**
-     * Makes sure the name is not blank.
+     * Makes sure the name is not blank and a graded quiz has marks to give.
      *
      * @param array $data Submitted data.
      * @param array $files Submitted files.
@@ -62,6 +94,9 @@ class quiz_item_form extends \moodleform {
         $errors = parent::validation($data, $files);
         if (trim($data['name'] ?? '') === '') {
             $errors['name'] = get_string('required');
+        }
+        if (!empty($data['graded']) && (!isset($data['grade']) || $data['grade'] <= 0)) {
+            $errors['grade'] = get_string('errorgradepositive', 'mod_interactivebook');
         }
         return $errors;
     }

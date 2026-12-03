@@ -162,5 +162,37 @@ function xmldb_interactivebook_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026120800, 'interactivebook');
     }
 
+    if ($oldversion < 2026120900) {
+        // Grading settings of quizzes.
+        $table = new xmldb_table('interactivebook_quizzes');
+        $fields = [
+            new xmldb_field('graded', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'timemodified'),
+            new xmldb_field('behaviour', XMLDB_TYPE_CHAR, '32', null, XMLDB_NOTNULL, null, 'interactive', 'graded'),
+            new xmldb_field('grade', XMLDB_TYPE_NUMBER, '10, 5', null, XMLDB_NOTNULL, null, '10', 'behaviour'),
+            new xmldb_field('maxattempts', XMLDB_TYPE_INTEGER, '6', null, XMLDB_NOTNULL, null, '0', 'grade'),
+            new xmldb_field('grademethod', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1', 'maxattempts'),
+            new xmldb_field('itemnumber', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'grademethod'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        // Whether each attempt counts towards the grade, and the result of each submitted graded attempt.
+        $table = new xmldb_table('interactivebook_attempts');
+        $fields = [
+            new xmldb_field('graded', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'timefinish'),
+            new xmldb_field('fraction', XMLDB_TYPE_NUMBER, '12, 7', null, null, null, null, 'graded'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026120900, 'interactivebook');
+    }
+
     return true;
 }

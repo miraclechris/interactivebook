@@ -74,6 +74,21 @@ class quizzes {
     }
 
     /**
+     * Describes how a graded quiz is graded, for teachers and learners.
+     *
+     * @param stdClass $quiz The quiz record.
+     * @return string
+     */
+    public static function describe_grading(stdClass $quiz): string {
+        $methods = grading::get_methods();
+        return get_string('gradedsummary', 'mod_interactivebook', (object) [
+            'grade' => format_float((float) $quiz->grade, 2, true, true),
+            'attempts' => empty($quiz->maxattempts) ? get_string('unlimited') : (int) $quiz->maxattempts,
+            'method' => $methods[(int) $quiz->grademethod] ?? $methods[grading::HIGHEST],
+        ]);
+    }
+
+    /**
      * Returns a quiz by id, checking it belongs to this book.
      *
      * @param int $quizid The quiz id.
@@ -92,30 +107,59 @@ class quizzes {
     /**
      * Saves the settings of a quiz item, adding the item at the end of the chapter if it is new.
      *
+     * A graded quiz gets its own gradebook item, kept in step with its name and maximum grade.
+     *
      * @param int $chapterid The chapter id.
-     * @param stdClass $formdata Submitted form data with name.
+     * @param stdClass $formdata Submitted form data: name, and optionally graded, behaviour,
+     *     grade, maxattempts and grademethod. Settings left out keep their current values.
      * @param int $id The item id to update, or 0 to add a new quiz.
      * @return stdClass The item.
      */
     public function save(int $chapterid, stdClass $formdata, int $id = 0): stdClass {
         global $DB;
         $items = new items($this->book, $this->context);
+
+        $transaction = $DB->start_delegated_transaction();
         $item = $items->save_quiz_item($chapterid, $id);
 
         $now = time();
         $quiz = $DB->get_record(self::TABLE, ['itemid' => $item->id]);
-        if ($quiz) {
-            $quiz->name = $formdata->name;
-            $quiz->timemodified = $now;
-            $DB->update_record(self::TABLE, $quiz);
-        } else {
-            $DB->insert_record(self::TABLE, (object) [
+        $wasgraded = $quiz ? (bool) $quiz->graded : null;
+        if (!$quiz) {
+            $quiz = (object) [
                 'itemid' => $item->id,
-                'name' => $formdata->name,
                 'timecreated' => $now,
-                'timemodified' => $now,
-            ]);
+                'graded' => 0,
+                'behaviour' => attempts::PRACTICE_BEHAVIOUR,
+                'grade' => 10,
+                'maxattempts' => 0,
+                'grademethod' => grading::HIGHEST,
+                'itemnumber' => 0,
+            ];
         }
+        $quiz->name = $formdata->name;
+        foreach (['graded', 'behaviour', 'grade', 'maxattempts', 'grademethod'] as $field) {
+            if (isset($formdata->$field)) {
+                $quiz->$field = $formdata->$field;
+            }
+        }
+        if (!in_array($quiz->behaviour, attempts::BEHAVIOURS, true)) {
+            throw new \coding_exception('Unknown question behaviour ' . $quiz->behaviour);
+        }
+        $quiz->graded = empty($quiz->graded) ? 0 : 1;
+        $quiz->timemodified = $now;
+        if (empty($quiz->id)) {
+            $quiz->id = $DB->insert_record(self::TABLE, $quiz);
+        } else {
+            $DB->update_record(self::TABLE, $quiz);
+        }
+
+        (new grading($this->book, $this->context))->sync_item($quiz);
+        if ($wasgraded !== null && $wasgraded !== (bool) $quiz->graded) {
+            // Attempts keep the rules they started under, so close any left from before the change.
+            (new attempts($this->book, $this->context))->finish_all((int) $quiz->id);
+        }
+        $transaction->allow_commit();
         return $item;
     }
 
@@ -271,6 +315,7 @@ class quizzes {
             return;
         }
         (new attempts($this->book, $this->context))->delete_for_quiz($quiz->id);
+        (new grading($this->book, $this->context))->delete_item($quiz);
         $this->delete_references(array_keys($this->get_slot_ids($quiz->id)));
         $DB->delete_records(self::SLOTS, ['quizid' => $quiz->id]);
         $DB->delete_records(self::TABLE, ['id' => $quiz->id]);

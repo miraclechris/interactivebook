@@ -75,4 +75,4 @@ Feature: Learners try practice quizzes in a chapter
     When I turn editing mode on
     Then I should see "Cell parts" in the ".mod_interactivebook-quiz" "css_element"
     And I should see "Edit questions"
-    And I should not see "Practice quiz"
+    And "Start" "button" should not exist
