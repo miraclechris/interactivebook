@@ -49,6 +49,7 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
 
         $quiz = new backup_nested_element('quiz', ['id'], [
             'name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'itemnumber', 'standalone',
+            'timeopen', 'timeclose', 'timelimit', 'shufflequestions', 'shuffleanswers', 'reviewafter', 'reviewclosed',
             'timecreated', 'timemodified',
         ]);
         $slots = new backup_nested_element('slots');
@@ -56,6 +57,7 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $attempts = new backup_nested_element('attempts');
         $attempt = new backup_nested_element('attempt', ['id'], [
             'userid', 'attempt', 'uniqueid', 'state', 'timestart', 'timemodified', 'timefinish', 'graded', 'fraction',
+            'timedue',
         ]);
 
         $book->add_child($chapters);
@@ -67,6 +69,14 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $slots->add_child($slot);
         // Each slot's question_references row, as the core Quiz does.
         $this->add_question_references($slot, 'mod_interactivebook', 'slot');
+        // A random slot's question_set_references row, and the questions it can pick from.
+        $this->add_question_set_references($slot, 'mod_interactivebook', 'slot');
+        $this->annotate_set_reference_bank_entries(
+            $this->task->get_contextid(),
+            'mod_interactivebook',
+            'slot',
+            $this->task->get_backupid()
+        );
         $quiz->add_child($attempts);
         $attempts->add_child($attempt);
         // Each attempt's question usage, with the learner's answers.

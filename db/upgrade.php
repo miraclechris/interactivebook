@@ -205,5 +205,48 @@ function xmldb_interactivebook_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121000, 'interactivebook');
     }
 
+    if ($oldversion < 2026121300) {
+        // Quizzes can open and close on set dates, and graded attempts can have a time limit.
+        $table = new xmldb_table('interactivebook_quizzes');
+        $fields = [
+            new xmldb_field('timeopen', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'standalone'),
+            new xmldb_field('timeclose', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timeopen'),
+            new xmldb_field('timelimit', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timeclose'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        // When each attempt in progress is submitted automatically.
+        $table = new xmldb_table('interactivebook_attempts');
+        $field = new xmldb_field('timedue', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'fraction');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $index = new xmldb_index('state-timedue', XMLDB_INDEX_NOTUNIQUE, ['state', 'timedue']);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+
+        // Questions and their choices can be shuffled, and teachers choose what learners see
+        // of their submitted graded attempts.
+        $table = new xmldb_table('interactivebook_quizzes');
+        $fields = [
+            new xmldb_field('shufflequestions', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'timelimit'),
+            new xmldb_field('shuffleanswers', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'shufflequestions'),
+            new xmldb_field('reviewafter', XMLDB_TYPE_INTEGER, '6', null, XMLDB_NOTNULL, null, '63', 'shuffleanswers'),
+            new xmldb_field('reviewclosed', XMLDB_TYPE_INTEGER, '6', null, XMLDB_NOTNULL, null, '63', 'reviewafter'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026121300, 'interactivebook');
+    }
+
     return true;
 }

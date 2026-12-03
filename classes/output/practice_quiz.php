@@ -20,6 +20,7 @@ use context_module;
 use mod_interactivebook\local\attempts;
 use mod_interactivebook\local\grading;
 use mod_interactivebook\local\quizzes;
+use mod_interactivebook\local\review_options;
 use moodle_url;
 use question_engine;
 use renderable;
@@ -98,12 +99,14 @@ class practice_quiz implements renderable, templatable {
         }
 
         $quizzes = new quizzes($this->book, $this->context);
-        $count = count(array_filter($quizzes->get_slots($quiz->id), fn($slot) => !empty($slot->questionid)));
+        $count = count(array_filter($quizzes->get_slots($quiz->id), [quizzes::class, 'is_usable']));
         $manager = new attempts($this->book, $this->context);
 
         if ($graded) {
             $data['gradeinfo'] = $this->get_grade_info($manager);
         }
+        $data['timing'] = quizzes::describe_timing($quiz);
+        $data['hastiming'] = !empty($data['timing']);
         if ($this->openurl) {
             $data['open'] = ['url' => $this->openurl->out(false)];
             return $data;
@@ -113,7 +116,11 @@ class practice_quiz implements renderable, templatable {
         if ($attempt) {
             $data['attempt'] = $this->export_attempt($manager, $attempt, false, $count);
             $data['attempt']['canfinish'] = $graded || $deferred;
-            $data['attempt']['canrestart'] = !$graded;
+            // A practice attempt at a closed quiz cannot be restarted.
+            $data['attempt']['canrestart'] = !$graded && !attempts::get_closed_reason($quiz, time());
+            if (!empty($attempt->timedue)) {
+                $data['attempt']['timer'] = ['secondsleft' => max(0, (int) $attempt->timedue - time())];
+            }
             return $data;
         }
 
@@ -121,8 +128,13 @@ class practice_quiz implements renderable, templatable {
         if ($last) {
             $data['review'] = $this->export_attempt($manager, $last, true, $count);
         }
+        $closed = attempts::get_closed_reason($quiz, time());
         if (!$count) {
             $data['noquestions'] = true;
+        } else if ($closed === 'notopen') {
+            $data['notopen'] = get_string('quizopensat', 'mod_interactivebook', userdate($quiz->timeopen));
+        } else if ($closed === 'closed') {
+            $data['closed'] = get_string('quizclosedat', 'mod_interactivebook', userdate($quiz->timeclose));
         } else if (!$manager->has_attempts_left($quiz, $this->userid)) {
             $data['noattemptsleft'] = true;
         } else {
@@ -134,6 +146,9 @@ class practice_quiz implements renderable, templatable {
                 $introstring = $graded ? 'gradedintro' : ($deferred ? 'practiceintrodeferred' : 'practiceintro');
                 $intro = get_string('practicequestioncount', 'mod_interactivebook', $count) . ' ' .
                     get_string($introstring, 'mod_interactivebook');
+            }
+            if ($graded && !empty($quiz->timelimit)) {
+                $intro = trim($intro . ' ' . get_string('timelimitintro', 'mod_interactivebook', format_time($quiz->timelimit)));
             }
             $data['start'] = ['label' => $label, 'intro' => $intro, 'primary' => !$last];
         }
@@ -154,15 +169,22 @@ class practice_quiz implements renderable, templatable {
 
         $quba = $manager->load_usage($attempt);
         $options = $manager->get_display_options($readonly);
-        $questions = question_engine::initialise_js();
-        foreach ($quba->get_slots() as $slot) {
-            $questions .= $quba->render_question_head_html($slot);
-            $questions .= $quba->render_question($slot, $options, (string) $slot);
+        // A submitted graded attempt shows what the teacher chose in the review options.
+        $flags = $readonly ? review_options::get_for_attempt($this->quiz, $attempt, time()) : review_options::ALL;
+        review_options::apply($options, $flags);
+        $questions = '';
+        if ($flags & review_options::ATTEMPT) {
+            $questions = question_engine::initialise_js();
+            foreach ($quba->get_slots() as $slot) {
+                $questions .= $quba->render_question_head_html($slot);
+                $questions .= $quba->render_question($slot, $options, (string) $slot);
+            }
         }
 
         $data = [
             'attemptid' => $attempt->id,
             'questions' => $questions,
+            'reviewhidden' => !($flags & review_options::ATTEMPT),
         ];
         if (!$readonly) {
             $data['formid'] = 'mod_interactivebook-attempt-' . $attempt->id;
@@ -171,7 +193,7 @@ class practice_quiz implements renderable, templatable {
             $data['outofdate'] = empty($this->quiz->graded) && $count > 0 && !$manager->is_up_to_date($attempt, $quba);
             $PAGE->requires->js_call_amd('core_question/question_engine', 'initForm', ['#' . $data['formid']]);
         }
-        $score = $manager->get_score($quba);
+        $score = ($flags & review_options::MARKS) ? $manager->get_score($quba) : null;
         if ($score) {
             $data['score'] = get_string('practicescore', 'mod_interactivebook', (object) [
                 'mark' => format_float($score[0], 2),
@@ -199,7 +221,7 @@ class practice_quiz implements renderable, templatable {
             ]);
         }
         $grade = (new grading($this->book, $this->context))->get_user_grade($quiz, $this->userid);
-        if ($grade !== null) {
+        if ($grade !== null && (review_options::get_for_graded_quiz($quiz, time()) & review_options::MARKS)) {
             $info['grade'] = get_string('yourgrade', 'mod_interactivebook', (object) [
                 'grade' => format_float($grade, 2),
                 'max' => format_float((float) $quiz->grade, 2),

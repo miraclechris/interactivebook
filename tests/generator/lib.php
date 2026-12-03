@@ -170,7 +170,7 @@ class mod_interactivebook_generator extends testing_module_generator {
         $manager = new \mod_interactivebook\local\quizzes($book, context_module::instance($cm->id));
 
         $settings = (object) ['name' => $record->name ?? 'Quiz'];
-        foreach (['graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone'] as $field) {
+        foreach (\mod_interactivebook\local\quizzes::SETTINGS as $field) {
             if (isset($record->$field)) {
                 $settings->$field = $record->$field;
             }
@@ -179,6 +179,14 @@ class mod_interactivebook_generator extends testing_module_generator {
         $quiz = $manager->get_for_item($item->id);
         foreach ($record->questionids ?? [] as $questionid) {
             $manager->add_question($quiz->id, $questionid);
+        }
+        if (!empty($record->randomcategoryid)) {
+            $manager->add_random_questions(
+                $quiz->id,
+                (int) $record->randomcategoryid,
+                !empty($record->randomsubcategories),
+                (int) ($record->randomcount ?? 1)
+            );
         }
         return $item;
     }

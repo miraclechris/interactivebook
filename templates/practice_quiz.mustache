@@ -25,10 +25,13 @@
     * typelabel - Practice quiz or Graded quiz.
     * actionurl, cmid, sesskey - Where the forms post.
     * cannotattempt - True if the user may not try quizzes.
+    * timing - Lines on when the quiz opens and closes and its time limit; hastiming if there are any.
+    * notopen, closed - Why the quiz cannot be started now, as a sentence.
     * gradeinfo - For a graded quiz: lines (strings), and grade once the learner has one.
     * attempt - An attempt in progress: attemptid, formid, slots, questions (HTML), outofdate,
-      score, canfinish, canrestart.
-    * review - The last submitted attempt, read only: questions (HTML), score.
+      score, canfinish, canrestart, and timer (secondsleft) if it has a deadline.
+    * review - The last submitted attempt, read only: questions (HTML), score, and reviewhidden if the
+      review options hide the answers.
     * noquestions - True if the quiz has no questions to try.
     * noattemptsleft - True if the learner has used all their attempts.
     * start - The start button: label, intro, primary.
@@ -44,6 +47,8 @@
         "cmid": 5,
         "sesskey": "abc",
         "gradeinfo": {"lines": ["Maximum grade: 10."], "grade": "Your grade: 8.00 out of 10.00"},
+        "hastiming": true,
+        "timing": ["Closes: Friday, 5 December 2026, 5:00 PM", "Time limit: 20 mins"],
         "start": {"label": "Start attempt", "intro": "Questions: 3.", "primary": true}
     }
 }}
@@ -54,6 +59,11 @@
         {{#cannotattempt}}
         <p class="mb-0">{{#str}} cannotattempt, mod_interactivebook {{/str}}</p>
         {{/cannotattempt}}
+        {{#hastiming}}
+        <ul class="list-unstyled small mod_interactivebook-timing mb-2">
+            {{#timing}}<li>{{.}}</li>{{/timing}}
+        </ul>
+        {{/hastiming}}
         {{#gradeinfo}}
         <div class="mod_interactivebook-gradeinfo mb-3">
             {{#lines}}<p class="small mb-1">{{.}}</p>{{/lines}}
@@ -67,6 +77,12 @@
         {{#outofdate}}
         <div class="alert alert-info">{{#str}} quizchanged, mod_interactivebook {{/str}}</div>
         {{/outofdate}}
+        {{#timer}}
+        <div class="alert alert-warning mod_interactivebook-timer" id="{{formid}}-timer" data-secondsleft="{{secondsleft}}"
+            role="timer" aria-live="off">
+            {{#str}} timeleft, mod_interactivebook {{/str}} <span class="fw-bold" id="{{formid}}-timeleft"></span>
+        </div>
+        {{/timer}}
         <form method="post" action="{{actionurl}}" enctype="multipart/form-data" id="{{formid}}" accept-charset="utf-8">
             <input type="hidden" name="sesskey" value="{{sesskey}}">
             <input type="hidden" name="id" value="{{cmid}}">
@@ -85,6 +101,45 @@
         {{#score}}
         <p class="mod_interactivebook-score fw-bold">{{score}}</p>
         {{/score}}
+        {{#timer}}
+        {{#js}}
+        (function() {
+            var form = document.getElementById('{{formid}}');
+            var label = document.getElementById('{{formid}}-timeleft');
+            var box = document.getElementById('{{formid}}-timer');
+            if (!form || !label || !box) {
+                return;
+            }
+            var deadline = Date.now() + parseInt(box.dataset.secondsleft, 10) * 1000;
+            var pad = function(n) {
+                return (n < 10 ? '0' : '') + n;
+            };
+            var submitted = false;
+            var tick = function() {
+                var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+                var hours = Math.floor(left / 3600);
+                var text = pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60);
+                label.textContent = hours ? hours + ':' + text : text;
+                if (left <= 60) {
+                    box.classList.replace('alert-warning', 'alert-danger');
+                }
+                if (left === 0 && !submitted) {
+                    // Time is up: submit the answers given so far, without asking.
+                    submitted = true;
+                    var finish = document.createElement('input');
+                    finish.type = 'hidden';
+                    finish.name = 'finish';
+                    finish.value = '1';
+                    form.appendChild(finish);
+                    form.requestSubmit();
+                    return;
+                }
+                setTimeout(tick, 1000);
+            };
+            tick();
+        })();
+        {{/js}}
+        {{/timer}}
         {{#canrestart}}
         <form method="post" action="{{actionurl}}">
             <input type="hidden" name="sesskey" value="{{sesskey}}">
@@ -97,6 +152,9 @@
         {{/attempt}}
         {{#review}}
         <h5 class="h6">{{#str}} lastattempt, mod_interactivebook {{/str}}</h5>
+        {{#reviewhidden}}
+        <p class="text-muted">{{#str}} reviewhidden, mod_interactivebook {{/str}}</p>
+        {{/reviewhidden}}
         <div class="mod_interactivebook-review">
             {{{questions}}}
         </div>
@@ -107,6 +165,12 @@
         {{#noquestions}}
         <p class="mb-0">{{#str}} noquestionsyet, mod_interactivebook {{/str}}</p>
         {{/noquestions}}
+        {{#notopen}}
+        <p class="mb-0">{{notopen}}</p>
+        {{/notopen}}
+        {{#closed}}
+        <p class="mb-0">{{closed}}</p>
+        {{/closed}}
         {{#noattemptsleft}}
         <p class="mb-0">{{#str}} noattemptsleft, mod_interactivebook {{/str}}</p>
         {{/noattemptsleft}}

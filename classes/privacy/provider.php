@@ -59,6 +59,7 @@ class provider implements
             'timefinish' => 'privacy:metadata:attempts:timefinish',
             'graded' => 'privacy:metadata:attempts:graded',
             'fraction' => 'privacy:metadata:attempts:fraction',
+            'timedue' => 'privacy:metadata:attempts:timedue',
         ], 'privacy:metadata:attempts');
         $collection->add_subsystem_link('core_question', [], 'privacy:metadata:core_question');
         return $collection;
@@ -157,6 +158,7 @@ class provider implements
                     'timefinish' => $attempt->timefinish ? transform::datetime($attempt->timefinish) : null,
                     'graded' => transform::yesno($attempt->graded),
                     'fraction' => $attempt->fraction,
+                    'timedue' => !empty($attempt->timedue) ? transform::datetime($attempt->timedue) : null,
                 ]);
             }
         }

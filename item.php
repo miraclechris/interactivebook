@@ -28,6 +28,7 @@ require(__DIR__ . '/../../config.php');
 use mod_interactivebook\form\h5p_item_form;
 use mod_interactivebook\form\link_item_form;
 use mod_interactivebook\form\quiz_item_form;
+use mod_interactivebook\local\review_options;
 use mod_interactivebook\form\text_item_form;
 use mod_interactivebook\local\chapters;
 use mod_interactivebook\local\items;
@@ -81,10 +82,13 @@ if ($type === items::TYPE_H5P) {
     $data = new stdClass();
     if ($item) {
         $quiz = (new quizzes($book, $context))->get_for_item($item->id);
-        foreach (['name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone'] as $field) {
+        $data->name = $quiz->name;
+        foreach (quizzes::SETTINGS as $field) {
             $data->$field = $quiz->$field;
         }
         $data->grade = (float) $data->grade;
+        $data->reviewafter = review_options::to_form((int) $quiz->reviewafter);
+        $data->reviewclosed = review_options::to_form((int) $quiz->reviewclosed);
     }
     $data->id = $id;
     $data->chapterid = $chapter->id;

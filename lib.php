@@ -272,7 +272,20 @@ function interactivebook_question_pluginfile(
     $book = $DB->get_record('interactivebook', ['id' => $bookid], '*', MUST_EXIST);
     $attempts = new \mod_interactivebook\local\attempts($book, $modcontext);
     $quba = $attempts->load_usage($attempt);
-    if (!$quba->check_file_access($slot, $attempts->get_display_options(), $component, $filearea, $args, $forcedownload)) {
+    $displayoptions = $attempts->get_display_options();
+    if (!$reviewer && !has_capability('mod/interactivebook:edit', $modcontext)) {
+        // A learner sees only what the review options show of their submitted graded attempt.
+        $quiz = $DB->get_record('interactivebook_quizzes', ['id' => $attempt->quizid], '*', MUST_EXIST);
+        $flags = \mod_interactivebook\local\review_options::ALL;
+        if ($attempt->state === \mod_interactivebook\local\attempts::FINISHED) {
+            $flags = \mod_interactivebook\local\review_options::get_for_attempt($quiz, $attempt, time());
+            if (!($flags & \mod_interactivebook\local\review_options::ATTEMPT)) {
+                send_file_not_found();
+            }
+        }
+        \mod_interactivebook\local\review_options::apply($displayoptions, $flags);
+    }
+    if (!$quba->check_file_access($slot, $displayoptions, $component, $filearea, $args, $forcedownload)) {
         send_file_not_found();
     }
 

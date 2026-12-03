@@ -25,7 +25,9 @@ use stdClass;
  * A quiz is a content item of type "quiz" with a row in interactivebook_quizzes. Its questions
  * are slots, in order. Like the core Quiz, each slot points at a question bank entry through a
  * row in question_references (component mod_interactivebook, question area "slot", item id the
- * slot id), always using the latest ready version of the question.
+ * slot id), always using the latest ready version of the question. A random slot instead has a
+ * row in question_set_references, whose filter condition names a category to pick a question
+ * from when each attempt starts.
  *
  * Callers are responsible for capability and sesskey checks, except that adding a question
  * checks the user may use it.
@@ -40,6 +42,12 @@ class quizzes {
 
     /** @var string The slots table. */
     public const SLOTS = 'interactivebook_slots';
+
+    /** @var string[] The settings a teacher sets in the quiz form, besides its name. */
+    public const SETTINGS = [
+        'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone', 'timeopen', 'timeclose', 'timelimit',
+        'shufflequestions', 'shuffleanswers', 'reviewafter', 'reviewclosed',
+    ];
 
     /** @var string The question area used in question_references. */
     public const QUESTIONAREA = 'slot';
@@ -100,6 +108,26 @@ class quizzes {
     }
 
     /**
+     * Describes when a quiz is open and how long a graded attempt may last, for learners and teachers.
+     *
+     * @param stdClass $quiz The quiz record.
+     * @return string[] One line for each of the open date, close date and time limit that is set.
+     */
+    public static function describe_timing(stdClass $quiz): array {
+        $lines = [];
+        if (!empty($quiz->timeopen)) {
+            $lines[] = get_string('quizopens', 'mod_interactivebook', userdate($quiz->timeopen));
+        }
+        if (!empty($quiz->timeclose)) {
+            $lines[] = get_string('quizcloses', 'mod_interactivebook', userdate($quiz->timeclose));
+        }
+        if (!empty($quiz->graded) && !empty($quiz->timelimit)) {
+            $lines[] = get_string('timelimitx', 'mod_interactivebook', format_time($quiz->timelimit));
+        }
+        return $lines;
+    }
+
+    /**
      * Returns a quiz by id, checking it belongs to this book.
      *
      * @param int $quizid The quiz id.
@@ -121,8 +149,8 @@ class quizzes {
      * A graded quiz gets its own gradebook item, kept in step with its name and maximum grade.
      *
      * @param int $chapterid The chapter id.
-     * @param stdClass $formdata Submitted form data: name, and optionally graded, behaviour,
-     *     grade, maxattempts, grademethod and standalone. Settings left out keep their current values.
+     * @param stdClass $formdata Submitted form data: name, and optionally any of SETTINGS. The review
+     *     options may be review_options flags or form checkboxes. Settings left out keep their current values.
      * @param int $id The item id to update, or 0 to add a new quiz.
      * @return stdClass The item.
      */
@@ -147,19 +175,38 @@ class quizzes {
                 'grademethod' => grading::HIGHEST,
                 'itemnumber' => 0,
                 'standalone' => 0,
+                'timeopen' => 0,
+                'timeclose' => 0,
+                'timelimit' => 0,
+                'shufflequestions' => 0,
+                'shuffleanswers' => 1,
+                'reviewafter' => review_options::ALL,
+                'reviewclosed' => review_options::ALL,
             ];
         }
         $quiz->name = $formdata->name;
-        foreach (['graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone'] as $field) {
+        foreach (self::SETTINGS as $field) {
             if (isset($formdata->$field)) {
                 $quiz->$field = $formdata->$field;
             }
+        }
+        foreach (['reviewafter', 'reviewclosed'] as $field) {
+            $quiz->$field = is_array($quiz->$field) ? review_options::from_form($quiz->$field) : (int) $quiz->$field;
+            $quiz->$field &= review_options::ALL;
         }
         if (!in_array($quiz->behaviour, attempts::BEHAVIOURS, true)) {
             throw new \coding_exception('Unknown question behaviour ' . $quiz->behaviour);
         }
         $quiz->graded = empty($quiz->graded) ? 0 : 1;
         $quiz->standalone = empty($quiz->standalone) ? 0 : 1;
+        $quiz->shufflequestions = empty($quiz->shufflequestions) ? 0 : 1;
+        $quiz->shuffleanswers = empty($quiz->shuffleanswers) ? 0 : 1;
+        foreach (['timeopen', 'timeclose', 'timelimit'] as $field) {
+            $quiz->$field = max(0, (int) $quiz->$field);
+        }
+        if ($quiz->timeopen && $quiz->timeclose && $quiz->timeclose <= $quiz->timeopen) {
+            throw new \moodle_exception('errorclosebeforeopen', 'mod_interactivebook');
+        }
         $quiz->timemodified = $now;
         if (empty($quiz->id)) {
             $quiz->id = $DB->insert_record(self::TABLE, $quiz);
@@ -168,9 +215,13 @@ class quizzes {
         }
 
         (new grading($this->book, $this->context))->sync_item($quiz);
+        $attempts = new attempts($this->book, $this->context);
         if ($wasgraded !== null && $wasgraded !== (bool) $quiz->graded) {
             // Attempts keep the rules they started under, so close any left from before the change.
-            (new attempts($this->book, $this->context))->finish_all((int) $quiz->id);
+            $attempts->finish_all((int) $quiz->id);
+        } else {
+            // A new close date or time limit applies to attempts already in progress.
+            $attempts->update_time_due($quiz);
         }
         $transaction->allow_commit();
         return $item;
@@ -179,9 +230,10 @@ class quizzes {
     /**
      * Returns the questions in a quiz, in order.
      *
-     * Each slot has slot, maxmark, questionbankentryid and the latest ready version of its
+     * Each fixed slot has slot, maxmark, questionbankentryid and the latest ready version of its
      * question: questionid, name, qtype, contextid (of its bank). If the question has been
-     * deleted from the bank, questionid is null.
+     * deleted from the bank, questionid is null. A random slot has random set to true and filter,
+     * the filter its question is picked with, and questionid null.
      *
      * @param int $quizid The quiz id.
      * @return stdClass[] Slots keyed by slot id.
@@ -190,12 +242,17 @@ class quizzes {
         global $DB;
 
         $sql = "SELECT s.id, s.slot, s.maxmark, qr.questionbankentryid,
-                       q.id AS questionid, q.name, q.qtype, qc.contextid
+                       q.id AS questionid, q.name, q.qtype, qc.contextid,
+                       qsr.id AS setreferenceid, qsr.filtercondition
                   FROM {" . self::SLOTS . "} s
-                  JOIN {question_references} qr ON qr.itemid = s.id
+             LEFT JOIN {question_references} qr ON qr.itemid = s.id
                        AND qr.usingcontextid = :contextid
                        AND qr.component = 'mod_interactivebook'
                        AND qr.questionarea = :questionarea
+             LEFT JOIN {question_set_references} qsr ON qsr.itemid = s.id
+                       AND qsr.usingcontextid = :contextid2
+                       AND qsr.component = 'mod_interactivebook'
+                       AND qsr.questionarea = :questionarea2
              LEFT JOIN {question_bank_entries} qbe ON qbe.id = qr.questionbankentryid
              LEFT JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
              LEFT JOIN {question_versions} qv ON qv.questionbankentryid = qbe.id
@@ -207,12 +264,114 @@ class quizzes {
              LEFT JOIN {question} q ON q.id = qv.questionid
                  WHERE s.quizid = :quizid
               ORDER BY s.slot";
-        return $DB->get_records_sql($sql, [
+        $slots = $DB->get_records_sql($sql, [
             'contextid' => $this->context->id,
             'questionarea' => self::QUESTIONAREA,
+            'contextid2' => $this->context->id,
+            'questionarea2' => self::QUESTIONAREA,
             'ready' => \core_question\local\bank\question_version_status::QUESTION_STATUS_READY,
             'quizid' => $quizid,
         ]);
+        foreach ($slots as $slot) {
+            $slot->random = !empty($slot->setreferenceid);
+            $slot->filter = null;
+            if ($slot->random) {
+                $condition = json_decode($slot->filtercondition, true) ?: [];
+                $condition = \core_question\question_reference_manager::convert_legacy_set_reference_filter_condition($condition);
+                $slot->filter = $condition['filter'] ?? [];
+            }
+            unset($slot->setreferenceid, $slot->filtercondition);
+        }
+        return $slots;
+    }
+
+    /**
+     * Tells whether a slot can be used in an attempt: its question still exists, or it is random.
+     *
+     * @param stdClass $slot A slot from get_slots().
+     * @return bool
+     */
+    public static function is_usable(stdClass $slot): bool {
+        return !empty($slot->questionid) || !empty($slot->random);
+    }
+
+    /**
+     * Describes a random slot for teachers: the category it picks from and how many questions are in it.
+     *
+     * @param stdClass $slot A random slot from get_slots().
+     * @return string
+     */
+    public function describe_random_slot(stdClass $slot): string {
+        global $DB;
+        $categoryid = (int) ($slot->filter['category']['values'][0] ?? 0);
+        $category = $categoryid ? $DB->get_record('question_categories', ['id' => $categoryid]) : false;
+        if (!$category) {
+            return get_string('randomcategorymissing', 'mod_interactivebook');
+        }
+        $loader = new \core_question\local\bank\random_question_loader(new \qubaid_list([]));
+        $a = (object) [
+            'category' => format_string($category->name, true, ['context' => \context::instance_by_id($category->contextid)]),
+            'count' => $loader->count_filtered_questions($slot->filter),
+        ];
+        $subcategories = !empty($slot->filter['category']['filteroptions']['includesubcategories']);
+        return get_string($subcategories ? 'randomfromcategorysub' : 'randomfromcategory', 'mod_interactivebook', $a);
+    }
+
+    /**
+     * Adds random questions at the end of a quiz, each picked from a category when an attempt starts.
+     *
+     * @param int $quizid The quiz id.
+     * @param int $categoryid The question category to pick from.
+     * @param bool $subcategories True to pick from its subcategories too.
+     * @param int $number How many random questions to add, from 1 to 100.
+     * @return int The number added.
+     * @throws \moodle_exception If the user may not use all the questions in the category.
+     */
+    public function add_random_questions(int $quizid, int $categoryid, bool $subcategories, int $number): int {
+        global $DB;
+        $quiz = $this->get($quizid);
+        if ($number < 1 || $number > 100) {
+            throw new \moodle_exception('invalidrandomcount', 'mod_interactivebook');
+        }
+        $category = $DB->get_record('question_categories', ['id' => $categoryid], '*', MUST_EXIST);
+        if (!$category->parent) {
+            // The top category of a bank holds no questions.
+            throw new \moodle_exception('invalidcategoryid', 'error');
+        }
+        $categorycontext = \context::instance_by_id($category->contextid);
+        // As in the core Quiz: a random question could be any question in the category.
+        require_capability('moodle/question:useall', $categorycontext);
+
+        $filtercondition = [
+            'filter' => [
+                'category' => [
+                    'jointype' => \core_question\local\bank\condition::JOINTYPE_DEFAULT,
+                    'values' => [(int) $category->id],
+                    'filteroptions' => ['includesubcategories' => $subcategories],
+                ],
+            ],
+        ];
+
+        $transaction = $DB->start_delegated_transaction();
+        $last = (int) $DB->get_field(self::SLOTS, 'MAX(slot)', ['quizid' => $quiz->id]);
+        for ($i = 1; $i <= $number; $i++) {
+            $slotid = $DB->insert_record(self::SLOTS, (object) [
+                'quizid' => $quiz->id,
+                'slot' => $last + $i,
+                'maxmark' => 1,
+            ]);
+            $DB->insert_record('question_set_references', (object) [
+                'usingcontextid' => $this->context->id,
+                'component' => 'mod_interactivebook',
+                'questionarea' => self::QUESTIONAREA,
+                'itemid' => $slotid,
+                'questionscontextid' => $category->contextid,
+                'filtercondition' => json_encode($filtercondition),
+            ]);
+        }
+        $this->touch($quiz);
+        $transaction->allow_commit();
+        return $number;
     }
 
     /**
@@ -342,11 +501,13 @@ class quizzes {
     public function delete_all(): void {
         global $DB;
         (new attempts($this->book, $this->context))->delete_all();
-        $DB->delete_records('question_references', [
-            'usingcontextid' => $this->context->id,
-            'component' => 'mod_interactivebook',
-            'questionarea' => self::QUESTIONAREA,
-        ]);
+        foreach (['question_references', 'question_set_references'] as $table) {
+            $DB->delete_records($table, [
+                'usingcontextid' => $this->context->id,
+                'component' => 'mod_interactivebook',
+                'questionarea' => self::QUESTIONAREA,
+            ]);
+        }
         $sql = "SELECT z.id
                   FROM {" . self::TABLE . "} z
                   JOIN {" . items::TABLE . "} i ON i.id = z.itemid
@@ -411,7 +572,7 @@ class quizzes {
     }
 
     /**
-     * Deletes the question references of some slots.
+     * Deletes the question references and random question set references of some slots.
      *
      * @param int[] $slotids Slot ids.
      * @return void
@@ -426,12 +587,14 @@ class quizzes {
             'contextid' => $this->context->id,
             'questionarea' => self::QUESTIONAREA,
         ];
-        $DB->delete_records_select(
-            'question_references',
-            "usingcontextid = :contextid AND component = 'mod_interactivebook' AND questionarea = :questionarea
-             AND itemid $insql",
-            $params
-        );
+        foreach (['question_references', 'question_set_references'] as $table) {
+            $DB->delete_records_select(
+                $table,
+                "usingcontextid = :contextid AND component = 'mod_interactivebook' AND questionarea = :questionarea
+                 AND itemid $insql",
+                $params
+            );
+        }
     }
 
     /**

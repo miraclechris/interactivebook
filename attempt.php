@@ -84,11 +84,18 @@ if ($action === 'process') {
         // An old form, for example from another tab after starting again.
         redirect($returnurl, get_string('attemptfinished', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
     }
-    if (optional_param('finish', '', PARAM_RAW) !== '') {
-        $attempts->submit($attempt);
-        redirect($returnurl);
+    try {
+        if (optional_param('finish', '', PARAM_RAW) !== '') {
+            $attempts->submit($attempt);
+            redirect($returnurl);
+        }
+        $attempts->process($attempt);
+    } catch (moodle_exception $e) {
+        if ($e->errorcode !== 'attemptoverdue') {
+            throw $e;
+        }
+        redirect($returnurl, get_string('attemptoverdue', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_WARNING);
     }
-    $attempts->process($attempt);
 
     // Return to the question that was checked, if there was one.
     $quba = $attempts->load_usage($attempt);
@@ -101,6 +108,11 @@ if ($action === 'process') {
 } else {
     if (!$attempts->has_attempts_left($quiz, $USER->id) && !$attempts->get_current($quiz->id, $USER->id)) {
         redirect($returnurl, get_string('noattemptsleft', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
+    }
+    $closed = attempts::get_closed_reason($quiz, time());
+    if ($closed) {
+        $message = get_string($closed === 'notopen' ? 'quiznotopen' : 'quizclosed', 'mod_interactivebook');
+        redirect($returnurl, $message, null, \core\output\notification::NOTIFY_INFO);
     }
     if (!$attempts->start($quiz->id, $USER->id)) {
         redirect($returnurl, get_string('noquestionsyet', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);

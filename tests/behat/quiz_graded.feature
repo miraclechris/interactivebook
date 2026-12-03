@@ -85,3 +85,22 @@ Feature: Graded quizzes in a chapter
     And I press "Submit all and finish"
     And I click on "Submit all and finish" "button" in the ".modal-dialog" "css_element"
     And I should see "Your grade: 10.00 out of 10.00"
+
+  Scenario: Review options decide what a learner sees of a submitted attempt
+    Given the following "mod_interactivebook > quizzes" exist:
+      | book         | chapter | name       | questions  | graded | behaviour        | reviewafter |
+      | Cell biology | Cells   | Cells test | Cell parts | 1      | deferredfeedback | 4           |
+    When I am on the "Cell biology" "interactivebook activity" page logged in as student1
+    And I press "Start attempt"
+    And I set the field "True" to "1"
+    And I press "Submit all and finish"
+    Then I should see "Your answers are not shown after submitting."
+    And I should see "Your grade:"
+    And I should not see "Cells have a nucleus."
+    And I log out
+    And I am on the "Cell biology" "interactivebook activity" page logged in as teacher1
+    And I turn editing mode on
+    And I click on "Quiz settings" "link"
+    And I expand all fieldsets
+    And the field "reviewafter[4]" matches value "1"
+    And the field "reviewafter[1]" matches value "0"
