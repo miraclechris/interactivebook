@@ -177,6 +177,8 @@ class practice_quiz implements renderable, templatable {
                 'mark' => format_float($score[0], 2),
                 'max' => format_float($score[1], 2),
             ]);
+        } else if ($readonly && $manager->needs_grading($quba)) {
+            $data['score'] = get_string('awaitinggrading', 'mod_interactivebook');
         }
         return $data;
     }

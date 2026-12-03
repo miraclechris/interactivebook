@@ -263,14 +263,61 @@ class attempts {
      * @return array|null [mark, maximum], or null while any question is still to do.
      */
     public function get_score(question_usage_by_activity $quba): ?array {
-        $max = 0.0;
         foreach ($quba->get_slots() as $slot) {
             if (!$quba->get_question_state($slot)->is_finished()) {
                 return null;
             }
+        }
+        $mark = $quba->get_total_mark();
+        if ($mark === null) {
+            // A question such as an essay is waiting for a teacher to mark it.
+            return null;
+        }
+        return [(float) $mark, $this->get_max_mark($quba)];
+    }
+
+    /**
+     * Tells whether any question in an attempt is waiting for a teacher to mark it.
+     *
+     * @param question_usage_by_activity $quba The attempt's question usage.
+     * @return bool
+     */
+    public function needs_grading(question_usage_by_activity $quba): bool {
+        foreach ($quba->get_slots() as $slot) {
+            if ($quba->get_question_max_mark($slot) > 0 && $quba->get_question_state($slot) == \question_state::$needsgrading) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the marks available in an attempt.
+     *
+     * @param question_usage_by_activity $quba The attempt's question usage.
+     * @return float
+     */
+    protected function get_max_mark(question_usage_by_activity $quba): float {
+        $max = 0.0;
+        foreach ($quba->get_slots() as $slot) {
             $max += (float) $quba->get_question_max_mark($slot);
         }
-        return [(float) $quba->get_total_mark(), $max];
+        return $max;
+    }
+
+    /**
+     * Works out a finished attempt's result as a fraction of the marks available.
+     *
+     * @param question_usage_by_activity $quba The attempt's question usage.
+     * @return float|null The fraction, from 0 to 1, or null while a question is waiting for a teacher to mark it.
+     */
+    protected function get_fraction(question_usage_by_activity $quba): ?float {
+        $mark = $quba->get_total_mark();
+        if ($mark === null) {
+            return null;
+        }
+        $max = $this->get_max_mark($quba);
+        return $max > 0 ? (float) $mark / $max : 0.0;
     }
 
     /**
@@ -350,16 +397,75 @@ class attempts {
         $attempt->state = self::FINISHED;
         $attempt->timefinish = $now;
         $attempt->timemodified = $now;
-        $attempt->fraction = null;
-        if (!empty($attempt->graded)) {
-            $max = 0.0;
-            foreach ($quba->get_slots() as $slot) {
-                $max += (float) $quba->get_question_max_mark($slot);
-            }
-            $attempt->fraction = $max > 0 ? (float) $quba->get_total_mark() / $max : 0.0;
-        }
+        // A graded attempt with a question still to be marked by a teacher has no result yet, so it
+        // does not count towards the learner's grade until it is marked.
+        $attempt->fraction = !empty($attempt->graded) ? $this->get_fraction($quba) : null;
         $DB->update_record(self::TABLE, $attempt);
 
+        if (!empty($attempt->graded)) {
+            (new grading($this->book, $this->context))->update_user($quiz, (int) $attempt->userid);
+        }
+        $transaction->allow_commit();
+    }
+
+    /**
+     * Saves a teacher's comment and mark for one question of a submitted attempt.
+     *
+     * The comment and mark come from the fields that the question engine adds when a question is
+     * shown for commenting. A graded attempt's result and the learner's grade are updated.
+     *
+     * @param stdClass $attempt The attempt. It must be finished. Its fraction is updated.
+     * @param int $slot The question's slot in the attempt.
+     * @param array|null $postdata The submitted data, or null to read it from the request.
+     * @param int|null $timestamp When the comment was made, or null for now.
+     * @return void
+     */
+    public function save_manual_grade(stdClass $attempt, int $slot, ?array $postdata = null, ?int $timestamp = null): void {
+        global $DB;
+
+        if ($attempt->state !== self::FINISHED) {
+            throw new \moodle_exception('attemptnotfinished', 'mod_interactivebook');
+        }
+        $quba = $this->load_usage($attempt);
+        if (!in_array($slot, $quba->get_slots())) {
+            throw new \moodle_exception('invalidslot', 'mod_interactivebook');
+        }
+        $quiz = (new quizzes($this->book, $this->context))->get($attempt->quizid);
+        $timestamp = $timestamp ?? time();
+
+        // A form from before someone else marked this question must not overwrite their mark.
+        try {
+            $insequence = $quba->validate_sequence_number($slot, $postdata);
+        } catch (\question_out_of_sequence_exception $e) {
+            $insequence = false;
+        }
+        if (!$insequence) {
+            throw new \moodle_exception('gradeoutofdate', 'mod_interactivebook');
+        }
+        // The mark is checked against the question's own maximum, not one sent with the form.
+        $qa = $quba->get_question_attempt($slot);
+        $data = $quba->extract_responses($slot, $postdata);
+        if (array_key_exists('-mark', $data)) {
+            $max = (float) $qa->get_max_mark();
+            $data['-maxmark'] = $max;
+            $mark = \question_utils::clean_param_mark($data['-mark']);
+            if ($mark === null) {
+                throw new \moodle_exception('invalidmark', 'mod_interactivebook');
+            }
+            if ($mark !== '' && ($mark < $qa->get_min_fraction() * $max || $mark > $qa->get_max_fraction() * $max)) {
+                throw new \moodle_exception('invalidmark', 'mod_interactivebook');
+            }
+        }
+
+        $transaction = $DB->start_delegated_transaction();
+        $quba->process_action($slot, $data, $timestamp);
+        question_engine::save_questions_usage_by_activity($quba);
+
+        $attempt->timemodified = $timestamp;
+        if (!empty($attempt->graded)) {
+            $attempt->fraction = $this->get_fraction($quba);
+        }
+        $DB->update_record(self::TABLE, $attempt);
         if (!empty($attempt->graded)) {
             (new grading($this->book, $this->context))->update_user($quiz, (int) $attempt->userid);
         }
