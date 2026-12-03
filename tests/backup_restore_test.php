@@ -217,6 +217,7 @@ final class backup_restore_test extends \advanced_testcase {
             'randomcategoryid' => $category->id,
             'shufflequestions' => 1,
             'reviewafter' => \mod_interactivebook\local\review_options::MARKS,
+            'feedback' => [['mingrade' => 50, 'feedback' => 'Well done', 'feedbackformat' => FORMAT_HTML]],
         ]);
 
         $quizof = function (int $cmid): array {
@@ -232,6 +233,10 @@ final class backup_restore_test extends \advanced_testcase {
             $quiz = $manager->get_for_item($item->id);
             $this->assertEquals(1, $quiz->shufflequestions);
             $this->assertEquals(\mod_interactivebook\local\review_options::MARKS, $quiz->reviewafter);
+            $feedback = (new \mod_interactivebook\local\feedback(\context_module::instance($cmid)))->get_all((int) $quiz->id);
+            $this->assertCount(1, $feedback);
+            $this->assertSame('Well done', $feedback[0]->feedback);
+            $this->assertEquals(50, $feedback[0]->mingrade);
             return [$quiz->name, array_values($manager->get_slots($quiz->id))];
         };
 

@@ -18,6 +18,8 @@ namespace mod_interactivebook\output;
 
 use context_module;
 use mod_interactivebook\local\attempts;
+use mod_interactivebook\local\feedback;
+use mod_interactivebook\local\gradeitems;
 use mod_interactivebook\local\grading;
 use mod_interactivebook\local\quizzes;
 use mod_interactivebook\local\review_options;
@@ -193,6 +195,16 @@ class practice_quiz implements renderable, templatable {
             $data['outofdate'] = empty($this->quiz->graded) && $count > 0 && !$manager->is_up_to_date($attempt, $quba);
             $PAGE->requires->js_call_amd('core_question/question_engine', 'initForm', ['#' . $data['formid']]);
         }
+        if ($readonly && ($flags & review_options::OVERALLFEEDBACK)) {
+            $fraction = $attempt->graded ? $attempt->fraction : null;
+            if (!$attempt->graded && ($all = $manager->get_score($quba)) && $all[1] > 0) {
+                $fraction = $all[0] / $all[1];
+            }
+            if ($fraction !== null) {
+                $feedback = new feedback($this->context);
+                $data['overallfeedback'] = $feedback->get_for_fraction((int) $this->quiz->id, (float) $fraction);
+            }
+        }
         $score = ($flags & review_options::MARKS) ? $manager->get_score($quba) : null;
         if ($score) {
             $data['score'] = get_string('practicescore', 'mod_interactivebook', (object) [
@@ -209,7 +221,8 @@ class practice_quiz implements renderable, templatable {
      * Returns what a learner sees about a graded quiz: its grading and their grade.
      *
      * @param attempts $manager The attempts manager.
-     * @return array lines (strings), and grade if the learner has one.
+     * @return array lines (strings), and grade if the learner has one, with passed or notpassed if
+     *     the quiz has a grade to pass.
      */
     protected function get_grade_info(attempts $manager): array {
         $quiz = $this->quiz;
@@ -220,12 +233,21 @@ class practice_quiz implements renderable, templatable {
                 'allowed' => (int) $quiz->maxattempts,
             ]);
         }
+        $gradepass = $quiz->itemnumber ? (new gradeitems($this->book))->get_gradepass((int) $quiz->itemnumber) : 0.0;
+        if ($gradepass > 0) {
+            $info['lines'][] = get_string('gradetopass', 'mod_interactivebook', format_float($gradepass, 2));
+        }
         $grade = (new grading($this->book, $this->context))->get_user_grade($quiz, $this->userid);
         if ($grade !== null && (review_options::get_for_graded_quiz($quiz, time()) & review_options::MARKS)) {
             $info['grade'] = get_string('yourgrade', 'mod_interactivebook', (object) [
                 'grade' => format_float($grade, 2),
                 'max' => format_float((float) $quiz->grade, 2),
             ]);
+            if ($gradepass > 0) {
+                $passed = $grade >= $gradepass - 0.000005;
+                $info['passed'] = $passed;
+                $info['notpassed'] = !$passed;
+            }
         }
         return $info;
     }

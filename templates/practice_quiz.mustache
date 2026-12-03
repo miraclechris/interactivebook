@@ -27,11 +27,12 @@
     * cannotattempt - True if the user may not try quizzes.
     * timing - Lines on when the quiz opens and closes and its time limit; hastiming if there are any.
     * notopen, closed - Why the quiz cannot be started now, as a sentence.
-    * gradeinfo - For a graded quiz: lines (strings), and grade once the learner has one.
+    * gradeinfo - For a graded quiz: lines (strings), and grade once the learner has one, with passed
+      or notpassed if the quiz has a grade to pass.
     * attempt - An attempt in progress: attemptid, formid, slots, questions (HTML), outofdate,
       score, canfinish, canrestart, and timer (secondsleft) if it has a deadline.
-    * review - The last submitted attempt, read only: questions (HTML), score, and reviewhidden if the
-      review options hide the answers.
+    * review - The last submitted attempt, read only: questions (HTML), score, overallfeedback (HTML)
+      if any, and reviewhidden if the review options hide the answers.
     * noquestions - True if the quiz has no questions to try.
     * noattemptsleft - True if the learner has used all their attempts.
     * start - The start button: label, intro, primary.
@@ -67,7 +68,10 @@
         {{#gradeinfo}}
         <div class="mod_interactivebook-gradeinfo mb-3">
             {{#lines}}<p class="small mb-1">{{.}}</p>{{/lines}}
-            {{#grade}}<p class="mod_interactivebook-grade fw-bold mb-0">{{grade}}</p>{{/grade}}
+            {{#grade}}<p class="mod_interactivebook-grade fw-bold mb-0">{{grade}}
+                {{#passed}}<span class="badge bg-success ms-1">{{#str}} passed, mod_interactivebook {{/str}}</span>{{/passed}}
+                {{#notpassed}}<span class="badge bg-secondary ms-1">{{#str}} notpassed, mod_interactivebook {{/str}}</span>{{/notpassed}}
+            </p>{{/grade}}
         </div>
         {{/gradeinfo}}
         {{#open}}
@@ -161,6 +165,12 @@
         {{#score}}
         <p class="mod_interactivebook-score fw-bold">{{score}}</p>
         {{/score}}
+        {{#overallfeedback}}
+        <div class="mod_interactivebook-overallfeedback alert alert-info">
+            <h4 class="h6">{{#str}} overallfeedback, mod_interactivebook {{/str}}</h4>
+            {{{overallfeedback}}}
+        </div>
+        {{/overallfeedback}}
         {{/review}}
         {{#noquestions}}
         <p class="mb-0">{{#str}} noquestionsyet, mod_interactivebook {{/str}}</p>

@@ -531,7 +531,7 @@ class items {
         return $OUTPUT->render_from_template('mod_interactivebook/quiz_summary', [
             'name' => format_string($quiz->name, true, ['context' => $this->context, 'escape' => false]),
             'typelabel' => get_string($quiz->graded ? 'gradedquiz' : 'practicequiz', 'mod_interactivebook'),
-            'grading' => $quiz->graded ? quizzes::describe_grading($quiz) : '',
+            'grading' => $quiz->graded ? $this->describe_quiz_grading($quiz) : '',
             'standalone' => !empty($quiz->standalone),
             'timing' => implode(' ', quizzes::describe_timing($quiz)),
             'questions' => $questions,
@@ -725,5 +725,20 @@ class items {
         ]);
         $event->add_record_snapshot(chapters::TABLE, $chapter);
         $event->trigger();
+    }
+
+    /**
+     * Describes how a graded quiz is graded, with its grade to pass, for teachers.
+     *
+     * @param stdClass $quiz The quiz record.
+     * @return string
+     */
+    protected function describe_quiz_grading(stdClass $quiz): string {
+        $text = quizzes::describe_grading($quiz);
+        $gradepass = $quiz->itemnumber ? (new gradeitems($this->book))->get_gradepass((int) $quiz->itemnumber) : 0.0;
+        if ($gradepass > 0) {
+            $text .= ' ' . get_string('gradetopass', 'mod_interactivebook', format_float($gradepass, 2));
+        }
+        return $text;
     }
 }

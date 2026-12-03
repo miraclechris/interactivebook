@@ -52,6 +52,8 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
             'timeopen', 'timeclose', 'timelimit', 'shufflequestions', 'shuffleanswers', 'reviewafter', 'reviewclosed',
             'timecreated', 'timemodified',
         ]);
+        $feedbacks = new backup_nested_element('overallfeedbacks');
+        $feedback = new backup_nested_element('overallfeedback', ['id'], ['mingrade', 'feedback', 'feedbackformat']);
         $slots = new backup_nested_element('slots');
         $slot = new backup_nested_element('slot', ['id'], ['slot', 'maxmark']);
         $attempts = new backup_nested_element('attempts');
@@ -65,6 +67,8 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $chapter->add_child($items);
         $items->add_child($item);
         $item->add_child($quiz);
+        $quiz->add_child($feedbacks);
+        $feedbacks->add_child($feedback);
         $quiz->add_child($slots);
         $slots->add_child($slot);
         // Each slot's question_references row, as the core Quiz does.
@@ -86,6 +90,7 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $chapter->set_source_table('interactivebook_chapters', ['bookid' => backup::VAR_PARENTID], 'sortorder ASC');
         $item->set_source_table('interactivebook_items', ['chapterid' => backup::VAR_PARENTID], 'sortorder ASC');
         $quiz->set_source_table('interactivebook_quizzes', ['itemid' => backup::VAR_PARENTID]);
+        $feedback->set_source_table('interactivebook_feedback', ['quizid' => backup::VAR_PARENTID], 'id ASC');
         $slot->set_source_table('interactivebook_slots', ['quizid' => backup::VAR_PARENTID], 'slot ASC');
         if ($this->get_setting_value('userinfo')) {
             $attempt->set_source_table('interactivebook_attempts', ['quizid' => backup::VAR_PARENTID], 'id ASC');

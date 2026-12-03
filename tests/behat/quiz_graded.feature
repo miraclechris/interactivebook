@@ -104,3 +104,29 @@ Feature: Graded quizzes in a chapter
     And I expand all fieldsets
     And the field "reviewafter[4]" matches value "1"
     And the field "reviewafter[1]" matches value "0"
+
+  Scenario: A teacher sets a grade to pass and overall feedback, and the learner sees them
+    Given the following "mod_interactivebook > quizzes" exist:
+      | book         | chapter | name       | questions  | graded | behaviour        | grade |
+      | Cell biology | Cells   | Cells test | Cell parts | 1      | deferredfeedback | 10    |
+    And I am on the "Cell biology" "interactivebook activity" page logged in as teacher1
+    And I turn editing mode on
+    And I click on "Quiz settings" "link"
+    And I expand all fieldsets
+    And I set the following fields to these values:
+      | Grade to pass         | 6                     |
+      | feedbackboundary[0]   | 50                    |
+      | feedbacktext[0][text] | Well done, you know your cells. |
+      | feedbackboundary[1]   |                       |
+      | feedbacktext[1][text] | Read the chapter again. |
+    And I press "Save changes"
+    And I should see "Grade to pass: 6.00."
+    And I log out
+    When I am on the "Cell biology" "interactivebook activity" page logged in as student1
+    And I should see "Grade to pass: 6.00."
+    And I press "Start attempt"
+    And I set the field "True" to "1"
+    And I press "Submit all and finish"
+    Then I should see "Passed"
+    And I should see "Well done, you know your cells."
+    And I should not see "Read the chapter again."

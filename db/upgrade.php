@@ -248,5 +248,31 @@ function xmldb_interactivebook_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121300, 'interactivebook');
     }
 
+    if ($oldversion < 2026121400) {
+        // Overall feedback: a new review option, on by default as the others are, and its table.
+        $table = new xmldb_table('interactivebook_quizzes');
+        foreach (['reviewafter' => 'shuffleanswers', 'reviewclosed' => 'reviewafter'] as $name => $previous) {
+            $field = new xmldb_field($name, XMLDB_TYPE_INTEGER, '6', null, XMLDB_NOTNULL, null, '127', $previous);
+            $dbman->change_field_default($table, $field);
+        }
+        // Quizzes saved with every option on keep every option on.
+        $DB->execute("UPDATE {interactivebook_quizzes} SET reviewafter = 127 WHERE reviewafter = 63");
+        $DB->execute("UPDATE {interactivebook_quizzes} SET reviewclosed = 127 WHERE reviewclosed = 63");
+
+        $table = new xmldb_table('interactivebook_feedback');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('quizid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('mingrade', XMLDB_TYPE_NUMBER, '10, 5', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('feedback', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('feedbackformat', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('quizid', XMLDB_KEY_FOREIGN, ['quizid'], 'interactivebook_quizzes', ['id']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        upgrade_mod_savepoint(true, 2026121400, 'interactivebook');
+    }
+
     return true;
 }

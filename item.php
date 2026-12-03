@@ -78,10 +78,11 @@ if ($type === items::TYPE_H5P) {
     $data = $manager->prepare_h5p_form($chapter->id, $item);
     $heading = get_string($item ? 'edith5p' : 'addh5p', 'mod_interactivebook');
 } else if ($type === items::TYPE_QUIZ) {
-    $form = new quiz_item_form($PAGE->url);
+    $quiz = $item ? (new quizzes($book, $context))->get_for_item($item->id) : null;
+    $feedback = $quiz ? (new \mod_interactivebook\local\feedback($context))->get_all((int) $quiz->id) : [];
+    $form = new quiz_item_form($PAGE->url, ['context' => $context, 'feedbackcount' => count($feedback) + 1]);
     $data = new stdClass();
     if ($item) {
-        $quiz = (new quizzes($book, $context))->get_for_item($item->id);
         $data->name = $quiz->name;
         foreach (quizzes::SETTINGS as $field) {
             $data->$field = $quiz->$field;
@@ -89,6 +90,12 @@ if ($type === items::TYPE_H5P) {
         $data->grade = (float) $data->grade;
         $data->reviewafter = review_options::to_form((int) $quiz->reviewafter);
         $data->reviewclosed = review_options::to_form((int) $quiz->reviewclosed);
+        if ($quiz->graded && $quiz->itemnumber) {
+            $data->gradepass = (new \mod_interactivebook\local\gradeitems($book))->get_gradepass((int) $quiz->itemnumber);
+        }
+        foreach (quiz_item_form::prepare_feedback($feedback) as $field => $value) {
+            $data->$field = $value;
+        }
     }
     $data->id = $id;
     $data->chapterid = $chapter->id;
@@ -112,6 +119,7 @@ if ($form->is_cancelled()) {
     if ($type === items::TYPE_H5P) {
         $manager->save_h5p($chapter->id, $formdata, $id);
     } else if ($type === items::TYPE_QUIZ) {
+        $formdata->feedback = quiz_item_form::get_feedback_entries($formdata);
         $saved = (new quizzes($book, $context))->save($chapter->id, $formdata, $id);
         if (!$id) {
             // A new quiz has no questions yet, so go straight to adding them.
