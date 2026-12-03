@@ -108,9 +108,10 @@ class quiz_item_form extends \moodleform {
             $boxes = [];
             foreach (review_options::get_flags() as $flag => $string) {
                 $boxes[] = $mform->createElement('advcheckbox', $flag, '', get_string($string, 'mod_interactivebook'));
-                $mform->setDefault($phase . '[' . $flag . ']', 1);
             }
             $mform->addGroup($boxes, $phase, get_string($phase, 'mod_interactivebook'), '<br>');
+            // The default is set on the group, so that a saved quiz's values replace it.
+            $mform->setDefault($phase, review_options::to_form(review_options::ALL));
             $mform->addHelpButton($phase, $phase, 'mod_interactivebook');
             $mform->hideIf($phase, 'graded', 'eq', 0);
         }
