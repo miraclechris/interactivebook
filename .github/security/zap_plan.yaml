@@ -36,7 +36,7 @@ jobs:
     parameters:
       context: interactivebook
       maxRuleDurationInMins: 2
-      maxScanDurationInMins: 25
+      maxScanDurationInMins: 12
   - type: report
     parameters:
       template: traditional-html
