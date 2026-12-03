@@ -439,7 +439,7 @@ class attempts {
      * @param question_usage_by_activity $quba The attempt's question usage.
      * @return float|null The fraction, from 0 to 1, or null while a question is waiting for a teacher to mark it.
      */
-    protected function get_fraction(question_usage_by_activity $quba): ?float {
+    public function get_fraction(question_usage_by_activity $quba): ?float {
         $mark = $quba->get_total_mark();
         if ($mark === null) {
             return null;
