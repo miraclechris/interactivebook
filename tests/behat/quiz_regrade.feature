@@ -52,11 +52,15 @@ Feature: Regrading quiz attempts
     And the following should exist in the "mod_interactivebook-regrade" table:
       | User full name | Attempt | Question | Old mark    | New mark    | Old attempt grade | New attempt grade |
       | Sam Student    | 1       | 2        | 1.00 / 1.00 | 0.00 / 1.00 | 10.00             | 5.00              |
-    And I should see "10.00" in the "Sam Student" "table_row"
+    # The dry run saved nothing.
+    And the following should exist in the "mod_interactivebook-report" table:
+      | User full name | Grade/10.00 | Quiz grade |
+      | Sam Student    | 10.00       | 10.00      |
     And I press "Regrade attempts"
     And I should see "Regrade done. Attempts regraded: 1. Question marks changed: 1."
-    And I should see "5.00" in the "Sam Student" "table_row"
-    And I should not see "10.00" in the "Sam Student" "table_row"
+    And the following should exist in the "mod_interactivebook-report" table:
+      | User full name | Grade/10.00 | Quiz grade |
+      | Sam Student    | 5.00        | 5.00       |
     # Regrading again changes nothing.
     And I press "Regrade attempts"
     And I should see "Regrade done. Attempts regraded: 1. Question marks changed: 0."
