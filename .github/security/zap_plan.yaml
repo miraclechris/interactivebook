@@ -25,6 +25,10 @@ jobs:
       - url: ${ZAP_TARGET}/mod/interactivebook/item.php?cmid=${ZAP_CMID}&chapterid=${ZAP_CHAPTER}&type=link
       - url: ${ZAP_TARGET}/mod/interactivebook/edit.php?cmid=${ZAP_CMID}&id=${ZAP_CHAPTER}
       - url: ${ZAP_TARGET}/mod/interactivebook/index.php?id=${ZAP_COURSE}
+      - url: ${ZAP_TARGET}/mod/interactivebook/report.php?id=${ZAP_CMID}
+      - url: ${ZAP_TARGET}/mod/interactivebook/report.php?id=${ZAP_CMID}&quizid=${ZAP_QUIZ}
+      - url: ${ZAP_TARGET}/mod/interactivebook/review.php?id=${ZAP_CMID}&attemptid=${ZAP_ATTEMPT}
+      - url: ${ZAP_TARGET}/mod/interactivebook/comment.php?id=${ZAP_CMID}&attemptid=${ZAP_ATTEMPT}&slot=3
   - type: spider
     parameters:
       context: interactivebook

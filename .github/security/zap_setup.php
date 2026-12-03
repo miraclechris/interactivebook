@@ -49,6 +49,7 @@ $questiongenerator = $generator->get_plugin_generator('core_question');
 $category = $questiongenerator->create_question_category(['contextid' => context_module::instance($qbank->cmid)->id]);
 $tf = $questiongenerator->create_question('truefalse', null, ['category' => $category->id]);
 $sa = $questiongenerator->create_question('shortanswer', null, ['category' => $category->id]);
+$essay = $questiongenerator->create_question('essay', 'plain', ['category' => $category->id]);
 
 $page = $generator->create_module('page', ['course' => $course->id]);
 $book = $generator->create_module('interactivebook', ['course' => $course->id]);
@@ -64,12 +65,25 @@ $practice = $bookgenerator->create_quiz_item([
 $graded = $bookgenerator->create_quiz_item([
     'chapterid' => $chapter->id,
     'name' => 'Graded',
-    'questionids' => [$tf->id, $sa->id],
+    'questionids' => [$tf->id, $sa->id, $essay->id],
     'graded' => 1,
     'behaviour' => 'deferredfeedback',
     'standalone' => 1,
 ]);
 $bookgenerator->create_link_item(['chapterid' => $chapter->id, 'linkcmid' => $page->cmid]);
+
+// A submitted attempt with an essay waiting to be marked, for the report, review and marking pages.
+$bookrecord = $DB->get_record('interactivebook', ['id' => $book->id]);
+$bookcontext = context_module::instance($book->cmid);
+$quiz = (new \mod_interactivebook\local\quizzes($bookrecord, $bookcontext))->get_for_item($graded->id);
+$attempts = new \mod_interactivebook\local\attempts($bookrecord, $bookcontext);
+$attempt = $attempts->start($quiz->id, $student->id);
+$quba = $attempts->load_usage($attempt);
+$attempts->submit($attempt, $quba->prepare_simulated_post_data([
+    1 => ['answer' => 1],
+    2 => ['answer' => 'frog'],
+    3 => ['answer' => 'Cells are the units of life.', 'answerformat' => FORMAT_PLAIN],
+]));
 
 // Lines for $GITHUB_ENV.
 echo "ZAP_COURSE={$course->id}\n";
@@ -77,3 +91,5 @@ echo "ZAP_CMID={$book->cmid}\n";
 echo "ZAP_CHAPTER={$chapter->id}\n";
 echo "ZAP_QUIZITEM={$practice->id}\n";
 echo "ZAP_GRADEDITEM={$graded->id}\n";
+echo "ZAP_QUIZ={$quiz->id}\n";
+echo "ZAP_ATTEMPT={$attempt->id}\n";
