@@ -277,6 +277,8 @@ function interactivebook_question_pluginfile(
     }
 
     $fullpath = '/' . $context->id . '/' . $component . '/' . $filearea . '/' . implode('/', $args);
+    // SHA-1 here is Moodle's file path hash, not a security measure.
+    // nosemgrep.
     $file = get_file_storage()->get_file_by_hash(sha1($fullpath));
     if (!$file || $file->is_directory()) {
         send_file_not_found();
