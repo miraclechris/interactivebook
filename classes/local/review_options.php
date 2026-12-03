@@ -49,8 +49,11 @@ class review_options {
     /** @var int The right answer. */
     public const RIGHTANSWER = 32;
 
+    /** @var int The overall feedback for the attempt's grade. */
+    public const OVERALLFEEDBACK = 64;
+
     /** @var int Everything. */
-    public const ALL = 63;
+    public const ALL = 127;
 
     /**
      * Returns the flags with their language string names, in the order they are shown.
@@ -65,6 +68,7 @@ class review_options {
             self::SPECIFICFEEDBACK => 'reviewspecificfeedback',
             self::GENERALFEEDBACK => 'reviewgeneralfeedback',
             self::RIGHTANSWER => 'reviewrightanswer',
+            self::OVERALLFEEDBACK => 'reviewoverallfeedback',
         ];
     }
 

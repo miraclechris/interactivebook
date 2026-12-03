@@ -91,6 +91,38 @@ class gradeitems {
     }
 
     /**
+     * Returns the grade needed to pass an item, as set in the quiz or the gradebook.
+     *
+     * @param int $itemnumber The itemnumber.
+     * @return float The grade to pass, or 0 if there is none.
+     */
+    public function get_gradepass(int $itemnumber): float {
+        $item = $this->get_all()[$itemnumber] ?? null;
+        return $item ? (float) $item->gradepass : 0.0;
+    }
+
+    /**
+     * Sets the grade needed to pass an item. grade_update() cannot set it, so the item is changed directly.
+     *
+     * @param int $itemnumber The itemnumber.
+     * @param float $gradepass The grade to pass, from 0 to the item's maximum grade.
+     * @return void
+     */
+    public function set_gradepass(int $itemnumber, float $gradepass): void {
+        $item = $this->get_all()[$itemnumber] ?? null;
+        if (!$item) {
+            throw new \coding_exception('No grade item ' . $itemnumber);
+        }
+        if ($gradepass < 0 || $gradepass > (float) $item->grademax) {
+            throw new \moodle_exception('errorgradepass', 'mod_interactivebook');
+        }
+        if (grade_floats_different((float) $item->gradepass, $gradepass)) {
+            $item->gradepass = $gradepass;
+            $item->update(self::SOURCE);
+        }
+    }
+
+    /**
      * Saves learners' grades for one item.
      *
      * @param int $itemnumber The itemnumber.

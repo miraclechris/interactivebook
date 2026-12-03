@@ -41,6 +41,10 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
             new restore_path_element('interactivebook_chapter', '/activity/interactivebook/chapters/chapter'),
             new restore_path_element('interactivebook_item', '/activity/interactivebook/chapters/chapter/items/item'),
             new restore_path_element('interactivebook_quiz', '/activity/interactivebook/chapters/chapter/items/item/quiz'),
+            new restore_path_element(
+                'interactivebook_feedback',
+                '/activity/interactivebook/chapters/chapter/items/item/quiz/overallfeedbacks/overallfeedback'
+            ),
         ];
         $slot = new restore_path_element(
             'interactivebook_slot',
@@ -131,6 +135,20 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
 
         $newid = $DB->insert_record('interactivebook_quizzes', $data);
         $this->set_mapping('interactivebook_quiz', $oldid, $newid);
+    }
+
+    /**
+     * Inserts one restored overall feedback of a quiz.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    protected function process_interactivebook_feedback($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $data->quizid = $this->get_new_parentid('interactivebook_quiz');
+        $DB->insert_record('interactivebook_feedback', $data);
     }
 
     /**

@@ -77,8 +77,8 @@
         <FIELD NAME="timelimit" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Seconds a graded attempt may last, or 0 for no limit"/>
         <FIELD NAME="shufflequestions" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 to put the questions in a different order in each attempt"/>
         <FIELD NAME="shuffleanswers" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 to let questions that can shuffle their choices do so"/>
-        <FIELD NAME="reviewafter" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="63" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt until the quiz closes: review_options flags"/>
-        <FIELD NAME="reviewclosed" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="63" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt after the quiz closes: review_options flags"/>
+        <FIELD NAME="reviewafter" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="127" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt until the quiz closes: review_options flags"/>
+        <FIELD NAME="reviewclosed" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="127" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt after the quiz closes: review_options flags"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -125,6 +125,19 @@
         <INDEX NAME="quizid-userid-attempt" UNIQUE="true" FIELDS="quizid, userid, attempt"/>
         <INDEX NAME="state-timedue" UNIQUE="false" FIELDS="state, timedue"/>
       </INDEXES>
+    </TABLE>
+    <TABLE NAME="interactivebook_feedback" COMMENT="Overall feedback of a quiz: learners whose grade is at least mingrade percent see the feedback with the highest such mingrade">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="mingrade" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Lowest grade, as a percentage from 0 to 100, that gets this feedback"/>
+        <FIELD NAME="feedback" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="feedbackformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="quizid" TYPE="foreign" FIELDS="quizid" REFTABLE="interactivebook_quizzes" REFFIELDS="id"/>
+      </KEYS>
     </TABLE>
   </TABLES>
 </XMLDB>

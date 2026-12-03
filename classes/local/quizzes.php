@@ -151,6 +151,8 @@ class quizzes {
      * @param int $chapterid The chapter id.
      * @param stdClass $formdata Submitted form data: name, and optionally any of SETTINGS. The review
      *     options may be review_options flags or form checkboxes. Settings left out keep their current values.
+     *     Optionally also gradepass, the grade to pass a graded quiz, and feedback, the overall feedback
+     *     entries for feedback::save(), which replace the current ones.
      * @param int $id The item id to update, or 0 to add a new quiz.
      * @return stdClass The item.
      */
@@ -215,6 +217,16 @@ class quizzes {
         }
 
         (new grading($this->book, $this->context))->sync_item($quiz);
+        if ($quiz->graded && isset($formdata->gradepass)) {
+            $gradepass = (float) $formdata->gradepass;
+            if ($gradepass < 0 || $gradepass > (float) $quiz->grade) {
+                throw new \moodle_exception('errorgradepass', 'mod_interactivebook');
+            }
+            (new gradeitems($this->book))->set_gradepass((int) $quiz->itemnumber, $gradepass);
+        }
+        if (isset($formdata->feedback)) {
+            (new feedback($this->context))->save((int) $quiz->id, (array) $formdata->feedback);
+        }
         $attempts = new attempts($this->book, $this->context);
         if ($wasgraded !== null && $wasgraded !== (bool) $quiz->graded) {
             // Attempts keep the rules they started under, so close any left from before the change.
@@ -488,6 +500,7 @@ class quizzes {
         }
         (new attempts($this->book, $this->context))->delete_for_quiz($quiz->id);
         (new grading($this->book, $this->context))->delete_item($quiz);
+        feedback::delete_for_quizzes([$quiz->id]);
         $this->delete_references(array_keys($this->get_slot_ids($quiz->id)));
         $DB->delete_records(self::SLOTS, ['quizid' => $quiz->id]);
         $DB->delete_records(self::TABLE, ['id' => $quiz->id]);
@@ -516,6 +529,7 @@ class quizzes {
         $quizids = $DB->get_fieldset_sql($sql, [$this->book->id]);
         if ($quizids) {
             [$insql, $params] = $DB->get_in_or_equal($quizids);
+            feedback::delete_for_quizzes($quizids);
             $DB->delete_records_select(self::SLOTS, "quizid $insql", $params);
             $DB->delete_records_select(self::TABLE, "id $insql", $params);
         }

@@ -175,6 +175,11 @@ class mod_interactivebook_generator extends testing_module_generator {
                 $settings->$field = $record->$field;
             }
         }
+        foreach (['gradepass', 'feedback'] as $field) {
+            if (isset($record->$field)) {
+                $settings->$field = $record->$field;
+            }
+        }
         $item = $manager->save($chapter->id, $settings);
         $quiz = $manager->get_for_item($item->id);
         foreach ($record->questionids ?? [] as $questionid) {

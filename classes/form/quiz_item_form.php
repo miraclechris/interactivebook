@@ -16,6 +16,7 @@
 
 namespace mod_interactivebook\form;
 
+use mod_interactivebook\local\feedback;
 use mod_interactivebook\local\review_options;
 
 defined('MOODLE_INTERNAL') || die();
@@ -85,6 +86,11 @@ class quiz_item_form extends \moodleform {
         $mform->setDefault('grademethod', \mod_interactivebook\local\grading::HIGHEST);
         $mform->hideIf('grademethod', 'graded', 'eq', 0);
 
+        $mform->addElement('float', 'gradepass', get_string('gradepass', 'grades'));
+        $mform->addHelpButton('gradepass', 'gradepass', 'grades');
+        $mform->setDefault('gradepass', 0);
+        $mform->hideIf('gradepass', 'graded', 'eq', 0);
+
         $mform->addElement('header', 'timinghdr', get_string('timing', 'mod_interactivebook'));
         $mform->addElement('date_time_selector', 'timeopen', get_string('quizopen', 'mod_interactivebook'), ['optional' => true]);
         $mform->addHelpButton('timeopen', 'quizopen', 'mod_interactivebook');
@@ -127,7 +133,65 @@ class quiz_item_form extends \moodleform {
             }
         }
 
+        // Overall feedback, by the learner's grade.
+        $mform->addElement('header', 'feedbackhdr', get_string('overallfeedback', 'mod_interactivebook'));
+        $mform->addElement('static', 'feedbackintro', '', get_string('overallfeedback_desc', 'mod_interactivebook'));
+        $elements = [
+            $mform->createElement('text', 'feedbackboundary', get_string('feedbackboundary', 'mod_interactivebook'), ['size' => 5]),
+            $mform->createElement('editor', 'feedbacktext', get_string('feedback'), ['rows' => 3], [
+                'maxfiles' => 0,
+                'noclean' => false,
+                'context' => $this->_customdata['context'] ?? null,
+            ]),
+        ];
+        $this->repeat_elements(
+            $elements,
+            max(feedback::DEFAULT_COUNT, (int) ($this->_customdata['feedbackcount'] ?? 0)),
+            [
+                'feedbackboundary' => ['type' => PARAM_RAW_TRIMMED],
+                'feedbacktext' => ['type' => PARAM_RAW],
+            ],
+            'feedbackrepeats',
+            'feedbackadd',
+            2,
+            get_string('addmorefeedback', 'mod_interactivebook'),
+            true
+        );
+
         $this->add_action_buttons(true, get_string('savechanges'));
+    }
+
+    /**
+     * Returns the overall feedback entries from submitted data, for feedback::save().
+     *
+     * @param \stdClass $data Data from get_data().
+     * @return array Entries with mingrade, feedback and feedbackformat.
+     */
+    public static function get_feedback_entries(\stdClass $data): array {
+        $entries = [];
+        foreach ($data->feedbacktext ?? [] as $i => $editor) {
+            $entries[] = [
+                'mingrade' => unformat_float($data->feedbackboundary[$i] ?? '') ?: 0,
+                'feedback' => $editor['text'] ?? '',
+                'feedbackformat' => $editor['format'] ?? FORMAT_HTML,
+            ];
+        }
+        return $entries;
+    }
+
+    /**
+     * Returns the form data of a quiz's overall feedback.
+     *
+     * @param \stdClass[] $entries Feedback records, from feedback::get_all().
+     * @return array feedbacktext and feedbackboundary, to merge into the form data.
+     */
+    public static function prepare_feedback(array $entries): array {
+        $data = ['feedbacktext' => [], 'feedbackboundary' => []];
+        foreach (array_values($entries) as $i => $entry) {
+            $data['feedbacktext'][$i] = ['text' => $entry->feedback, 'format' => $entry->feedbackformat];
+            $data['feedbackboundary'][$i] = format_float((float) $entry->mingrade, -1);
+        }
+        return $data;
     }
 
     /**
@@ -147,6 +211,24 @@ class quiz_item_form extends \moodleform {
         }
         if (!empty($data['timeopen']) && !empty($data['timeclose']) && $data['timeclose'] <= $data['timeopen']) {
             $errors['timeclose'] = get_string('errorclosebeforeopen', 'mod_interactivebook');
+        }
+        $gradepass = $data['gradepass'] ?? 0;
+        if (!empty($data['graded']) && isset($data['grade']) && ($gradepass < 0 || $gradepass > $data['grade'])) {
+            $errors['gradepass'] = get_string('errorgradepass', 'mod_interactivebook');
+        }
+        $boundaries = [];
+        foreach ($data['feedbacktext'] ?? [] as $i => $editor) {
+            $raw = trim((string) ($data['feedbackboundary'][$i] ?? ''));
+            if (trim(strip_tags($editor['text'] ?? '', '<img><video><audio>')) === '') {
+                continue;
+            }
+            $value = $raw === '' ? 0 : unformat_float($raw, true);
+            if ($value === false || $value === null || $value < 0 || $value > 100) {
+                $errors['feedbackboundary[' . $i . ']'] = get_string('errorfeedbackboundary', 'mod_interactivebook');
+            } else if (isset($boundaries[(string) $value])) {
+                $errors['feedbackboundary[' . $i . ']'] = get_string('errorfeedbackduplicate', 'mod_interactivebook');
+            }
+            $boundaries[(string) $value] = true;
         }
         if (!empty($data['timelimit']) && $data['timelimit'] < 0) {
             $errors['timelimit'] = get_string('errortimelimit', 'mod_interactivebook');
