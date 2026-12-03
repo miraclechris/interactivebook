@@ -109,7 +109,13 @@ final class feedback_test extends \advanced_testcase {
 
         $PAGE->set_url('/mod/interactivebook/view.php', ['id' => $this->book->cmid]);
         $item = (object) ['id' => $quiz->itemid, 'chapterid' => $this->chapter->id];
-        $renderable = new \mod_interactivebook\output\practice_quiz($this->book, $this->context, $item, $quiz, (int) $this->student->id);
+        $renderable = new \mod_interactivebook\output\practice_quiz(
+            $this->book,
+            $this->context,
+            $item,
+            $quiz,
+            (int) $this->student->id
+        );
         return $renderable->export_for_template($PAGE->get_renderer('core'));
     }
 
