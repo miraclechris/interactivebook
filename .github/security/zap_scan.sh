@@ -10,10 +10,10 @@ mkdir -p "$work/report"
 cp "$here/zap_plan.yaml" "$work/"
 chmod -R 777 "$work" 2>/dev/null || true
 
-cookie=$(cd "$here" && node zap_login.js http://localhost:8000 "$2" "$3") || exit 1
+cookie=$(cd "$here" && node zap_login.js http://localhost:8090 "$2" "$3") || exit 1
 
 # Check the session works before scanning, so a broken login cannot pass as a clean scan.
-start="http://localhost:8000/mod/interactivebook/view.php?id=$ZAP_CMID"
+start="http://localhost:8090/mod/interactivebook/view.php?id=$ZAP_CMID"
 code=$(curl -s -o "$work/start.html" -w '%{http_code}' -H "Cookie: $cookie" "$start")
 if [ "$code" != "200" ]; then
     echo "The book page returned HTTP $code as $role, so the scan would not be logged in."
@@ -22,7 +22,7 @@ if [ "$code" != "200" ]; then
 fi
 
 docker run --rm --network host -v "$work:/zap/wrk:rw" \
-    -e ZAP_TARGET=http://localhost:8000 -e ZAP_ROLE="$role" \
+    -e ZAP_TARGET=http://localhost:8090 -e ZAP_ROLE="$role" \
     -e ZAP_COURSE -e ZAP_CMID -e ZAP_CHAPTER -e ZAP_QUIZITEM -e ZAP_GRADEDITEM \
     -e ZAP_AUTH_HEADER=Cookie -e ZAP_AUTH_HEADER_VALUE="$cookie" -e ZAP_AUTH_HEADER_SITE=localhost \
     zaproxy/zap-stable zap.sh -cmd -autorun /zap/wrk/zap_plan.yaml 2>&1 | tee "$work/zap-$role.log"
