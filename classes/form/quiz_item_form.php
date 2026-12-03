@@ -55,6 +55,9 @@ class quiz_item_form extends \moodleform {
         $mform->addHelpButton('graded', 'quizgraded', 'mod_interactivebook');
         $mform->setDefault('graded', 0);
 
+        $mform->addElement('advcheckbox', 'standalone', get_string('quizstandalone', 'mod_interactivebook'));
+        $mform->addHelpButton('standalone', 'quizstandalone', 'mod_interactivebook');
+
         $mform->addElement('select', 'behaviour', get_string('quizbehaviour', 'mod_interactivebook'), [
             'interactive' => get_string('quizbehaviourinteractive', 'mod_interactivebook'),
             'deferredfeedback' => get_string('quizbehaviourdeferred', 'mod_interactivebook'),

@@ -48,7 +48,8 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         ]);
 
         $quiz = new backup_nested_element('quiz', ['id'], [
-            'name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'itemnumber', 'timecreated', 'timemodified',
+            'name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'itemnumber', 'standalone',
+            'timecreated', 'timemodified',
         ]);
         $slots = new backup_nested_element('slots');
         $slot = new backup_nested_element('slot', ['id'], ['slot', 'maxmark']);

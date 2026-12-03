@@ -36,6 +36,9 @@ use templatable;
  * button. A practice attempt can be started again at any time. Once an attempt is submitted,
  * the learner sees it marked, with their grade, and can start a new attempt if they have any left.
  *
+ * A quiz shown on its own page appears in the chapter as a short card with a link to quiz.php,
+ * which shows the full quiz.
+ *
  * Exporting for a template renders the questions, which adds their JavaScript and CSS to the
  * page, so it must happen before the page header is printed.
  *
@@ -52,6 +55,7 @@ class practice_quiz implements renderable, templatable {
      * @param stdClass $item The quiz item.
      * @param stdClass $quiz The quiz record.
      * @param int $userid The learner.
+     * @param moodle_url|null $openurl For a quiz on its own page, the page's URL: only a link to it is shown.
      */
     public function __construct(
         /** @var stdClass The interactivebook record. */
@@ -64,6 +68,8 @@ class practice_quiz implements renderable, templatable {
         protected stdClass $quiz,
         /** @var int The learner. */
         protected int $userid,
+        /** @var moodle_url|null The quiz's own page, when only a link to it is shown. */
+        protected ?moodle_url $openurl = null,
     ) {
     }
 
@@ -97,6 +103,10 @@ class practice_quiz implements renderable, templatable {
 
         if ($graded) {
             $data['gradeinfo'] = $this->get_grade_info($manager);
+        }
+        if ($this->openurl) {
+            $data['open'] = ['url' => $this->openurl->out(false)];
+            return $data;
         }
 
         $attempt = $manager->get_current($quiz->id, $this->userid);

@@ -81,7 +81,7 @@ if ($type === items::TYPE_H5P) {
     $data = new stdClass();
     if ($item) {
         $quiz = (new quizzes($book, $context))->get_for_item($item->id);
-        foreach (['name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod'] as $field) {
+        foreach (['name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone'] as $field) {
             $data->$field = $quiz->$field;
         }
         $data->grade = (float) $data->grade;

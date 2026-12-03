@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Handles the forms of a quiz in a chapter, then returns to the chapter.
+ * Handles the forms of a quiz, then returns to the quiz in its chapter or on its own page.
  *
  * Actions: start or restart a quiz (itemid), or save the answers in an attempt (attemptid),
  * for example when the learner presses a question's Check button. Saving with the finish
@@ -71,7 +71,12 @@ if (!isset($visible[$quiz->chapterid])) {
     throw new moodle_exception('chapternotfound', 'mod_interactivebook');
 }
 
-$returnurl = new moodle_url('/mod/interactivebook/view.php', ['id' => $cm->id, 'chapterid' => $quiz->chapterid]);
+// Back to the quiz: its own page, or its place in the chapter.
+if (!empty($quiz->standalone)) {
+    $returnurl = quizzes::page_url($context, (object) ['id' => $quiz->itemid]);
+} else {
+    $returnurl = new moodle_url('/mod/interactivebook/view.php', ['id' => $cm->id, 'chapterid' => $quiz->chapterid]);
+}
 $returnurl->set_anchor('mod_interactivebook-quiz-' . $quiz->itemid);
 
 if ($action === 'process') {

@@ -194,5 +194,16 @@ function xmldb_interactivebook_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026120900, 'interactivebook');
     }
 
+    if ($oldversion < 2026121000) {
+        // Quizzes can be shown on their own page.
+        $table = new xmldb_table('interactivebook_quizzes');
+        $field = new xmldb_field('standalone', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'itemnumber');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2026121000, 'interactivebook');
+    }
+
     return true;
 }
