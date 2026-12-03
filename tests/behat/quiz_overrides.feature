@@ -32,6 +32,8 @@ Feature: Quiz overrides for learners and groups
       | book         | chapter | name       | questions  | graded | timelimit | maxattempts | timeclose     |
       | Cell biology | Cells   | Cells test | Cell parts | 1      | 600       | 1           | ##yesterday## |
 
+  # The learner and group pickers are autocomplete fields, which need JavaScript.
+  @javascript
   Scenario: A teacher gives one learner more time and attempts after the quiz has closed
     Given I am on the "Cell biology" "interactivebook activity" page logged in as teacher1
     And I turn editing mode on
@@ -62,6 +64,7 @@ Feature: Quiz overrides for learners and groups
     And I should see "Attempts used: 0 of 3."
     And "Start attempt" "button" should exist
 
+  @javascript
   Scenario: A teacher deletes an override
     Given I am on the "Cell biology" "interactivebook activity" page logged in as teacher1
     And I turn editing mode on
