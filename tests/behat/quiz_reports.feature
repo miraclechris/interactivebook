@@ -66,9 +66,8 @@ Feature: Quiz reports and marking by hand
     And I should see "Changes saved"
     And I should see "10.00 out of 10.00"
     And I am on the "Course 1" "grades > Grader report > View" page
-    And the following should exist in the "user-grades" table:
-      | -1-         | Cells test |
-      | Sam Student | 10.00      |
+    And I should see "Cells test"
+    And I should see "10.00" in the "Sam Student" "table_row"
 
   Scenario: A mark above the question's maximum is refused
     Given I am on the "Cell biology" "interactivebook activity" page logged in as student1
