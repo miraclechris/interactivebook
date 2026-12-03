@@ -122,8 +122,8 @@ class practice_quiz implements renderable, templatable {
         $score = $manager->get_score($quba);
         if ($score) {
             $attemptdata['score'] = get_string('practicescore', 'mod_interactivebook', (object) [
-                'mark' => format_float($score[0], 2, true, true),
-                'max' => format_float($score[1], 2, true, true),
+                'mark' => format_float($score[0], 2),
+                'max' => format_float($score[1], 2),
             ]);
         }
         $data['attempt'] = $attemptdata;
