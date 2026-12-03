@@ -24,7 +24,7 @@ fi
 # ZAP does not know Moodle's CSRF token, sesskey, until it is added to its list (15 names by default).
 docker run --rm --network host -v "$work:/zap/wrk:rw" \
     -e ZAP_TARGET=http://localhost:8090 -e ZAP_ROLE="$role" \
-    -e ZAP_COURSE -e ZAP_CMID -e ZAP_CHAPTER -e ZAP_QUIZITEM -e ZAP_GRADEDITEM \
+    -e ZAP_COURSE -e ZAP_CMID -e ZAP_CHAPTER -e ZAP_QUIZITEM -e ZAP_GRADEDITEM -e ZAP_QUIZ -e ZAP_ATTEMPT \
     -e ZAP_AUTH_HEADER=Cookie -e ZAP_AUTH_HEADER_VALUE="$cookie" -e ZAP_AUTH_HEADER_SITE=localhost \
     zaproxy/zap-stable zap.sh -cmd \
     -config 'anticsrf.tokens.token(15).name=sesskey' -config 'anticsrf.tokens.token(15).enabled=true' \

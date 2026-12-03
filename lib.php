@@ -260,8 +260,12 @@ function interactivebook_question_pluginfile(
     require_login($bookcourse, false, $cm);
     $modcontext = context_module::instance($cm->id);
 
+    // Learners see the files of their own attempts. Teachers see those of the learners whose attempts
+    // they can review, which in separate groups mode means only the learners in their groups.
     $own = (int) $attempt->userid === (int) $USER->id && has_capability('mod/interactivebook:attempt', $modcontext);
-    if (!$own && !has_capability('mod/interactivebook:edit', $modcontext)) {
+    $reviewer = has_capability('mod/interactivebook:viewreports', $modcontext) &&
+        groups_user_groups_visible($bookcourse, (int) $attempt->userid, $cm);
+    if (!$own && !$reviewer && !has_capability('mod/interactivebook:edit', $modcontext)) {
         send_file_not_found();
     }
 
@@ -280,6 +284,29 @@ function interactivebook_question_pluginfile(
         send_file_not_found();
     }
     send_stored_file($file, 0, 0, $forcedownload, $options);
+}
+
+/**
+ * Adds the quiz reports to the book's navigation, for teachers who can view them.
+ *
+ * @param settings_navigation $settings The settings navigation.
+ * @param navigation_node $node The book's node.
+ * @return void
+ */
+function interactivebook_extend_settings_navigation(settings_navigation $settings, navigation_node $node): void {
+    $context = $settings->get_page()->context;
+    $cm = $settings->get_page()->cm;
+    if (!$cm || !has_capability('mod/interactivebook:viewreports', $context)) {
+        return;
+    }
+    $node->add(
+        get_string('reports', 'mod_interactivebook'),
+        new moodle_url('/mod/interactivebook/report.php', ['id' => $cm->id]),
+        navigation_node::TYPE_SETTING,
+        null,
+        'mod_interactivebook_reports',
+        new pix_icon('i/report', '')
+    );
 }
 
 /**

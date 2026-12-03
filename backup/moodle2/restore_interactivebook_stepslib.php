@@ -193,8 +193,12 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
         if ($data === null) {
             return;
         }
+        $oldid = $data->id;
+        unset($data->id);
         $data->uniqueid = $newusageid;
-        $DB->insert_record('interactivebook_attempts', $data);
+        $newid = $DB->insert_record('interactivebook_attempts', $data);
+        // Restored logs of reviewing and marking attempts refer to the attempt.
+        $this->set_mapping('interactivebook_attempt', $oldid, $newid);
         $this->currentattempt = null;
     }
 
