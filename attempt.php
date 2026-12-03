@@ -106,6 +106,8 @@ if ($action === 'process') {
         }
     }
 } else {
+    // The learner's own dates and attempts, if they have overrides.
+    $quiz = (new \mod_interactivebook\local\overrides($book, $context))->apply($quiz, (int) $USER->id);
     if (!$attempts->has_attempts_left($quiz, $USER->id) && !$attempts->get_current($quiz->id, $USER->id)) {
         redirect($returnurl, get_string('noattemptsleft', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
     }

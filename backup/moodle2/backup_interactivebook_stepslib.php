@@ -54,6 +54,10 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         ]);
         $feedbacks = new backup_nested_element('overallfeedbacks');
         $feedback = new backup_nested_element('overallfeedback', ['id'], ['mingrade', 'feedback', 'feedbackformat']);
+        $overrides = new backup_nested_element('overrides');
+        $override = new backup_nested_element('override', ['id'], [
+            'userid', 'groupid', 'timeopen', 'timeclose', 'timelimit', 'maxattempts',
+        ]);
         $slots = new backup_nested_element('slots');
         $slot = new backup_nested_element('slot', ['id'], ['slot', 'maxmark']);
         $attempts = new backup_nested_element('attempts');
@@ -69,6 +73,8 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $item->add_child($quiz);
         $quiz->add_child($feedbacks);
         $feedbacks->add_child($feedback);
+        $quiz->add_child($overrides);
+        $overrides->add_child($override);
         $quiz->add_child($slots);
         $slots->add_child($slot);
         // Each slot's question_references row, as the core Quiz does.
@@ -94,9 +100,18 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $slot->set_source_table('interactivebook_slots', ['quizid' => backup::VAR_PARENTID], 'slot ASC');
         if ($this->get_setting_value('userinfo')) {
             $attempt->set_source_table('interactivebook_attempts', ['quizid' => backup::VAR_PARENTID], 'id ASC');
+            $override->set_source_table('interactivebook_overrides', ['quizid' => backup::VAR_PARENTID], 'id ASC');
+        } else {
+            // Without user data, only group overrides are kept, as in the core Quiz.
+            $override->set_source_sql(
+                'SELECT * FROM {interactivebook_overrides} WHERE quizid = ? AND groupid IS NOT NULL ORDER BY id',
+                [backup::VAR_PARENTID]
+            );
         }
 
         $attempt->annotate_ids('user', 'userid');
+        $override->annotate_ids('user', 'userid');
+        $override->annotate_ids('group', 'groupid');
 
         $book->annotate_files('mod_interactivebook', 'intro', null);
         $item->annotate_files('mod_interactivebook', 'item', 'id');

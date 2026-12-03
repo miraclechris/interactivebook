@@ -274,5 +274,27 @@ function xmldb_interactivebook_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121400, 'interactivebook');
     }
 
+    if ($oldversion < 2026121500) {
+        // Different dates, time limit or attempts for one learner or group.
+        $table = new xmldb_table('interactivebook_overrides');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('quizid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('timeopen', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('timeclose', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('timelimit', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('maxattempts', XMLDB_TYPE_INTEGER, '6', null, null, null, null);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('quizid', XMLDB_KEY_FOREIGN, ['quizid'], 'interactivebook_quizzes', ['id']);
+        $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        $table->add_key('groupid', XMLDB_KEY_FOREIGN, ['groupid'], 'groups', ['id']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        upgrade_mod_savepoint(true, 2026121500, 'interactivebook');
+    }
+
     return true;
 }

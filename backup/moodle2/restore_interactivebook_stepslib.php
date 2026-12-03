@@ -42,6 +42,10 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
             new restore_path_element('interactivebook_item', '/activity/interactivebook/chapters/chapter/items/item'),
             new restore_path_element('interactivebook_quiz', '/activity/interactivebook/chapters/chapter/items/item/quiz'),
             new restore_path_element(
+                'interactivebook_override',
+                '/activity/interactivebook/chapters/chapter/items/item/quiz/overrides/override'
+            ),
+            new restore_path_element(
                 'interactivebook_feedback',
                 '/activity/interactivebook/chapters/chapter/items/item/quiz/overallfeedbacks/overallfeedback'
             ),
@@ -135,6 +139,37 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
 
         $newid = $DB->insert_record('interactivebook_quizzes', $data);
         $this->set_mapping('interactivebook_quiz', $oldid, $newid);
+    }
+
+    /**
+     * Inserts one restored override, if its user or group was restored too.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    protected function process_interactivebook_override($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $data->quizid = $this->get_new_parentid('interactivebook_quiz');
+        if (!empty($data->userid)) {
+            $data->userid = $this->get_mappingid('user', $data->userid, 0);
+            if (!$data->userid) {
+                return;
+            }
+        }
+        if (!empty($data->groupid)) {
+            $data->groupid = $this->get_mappingid('group', $data->groupid, 0);
+            if (!$data->groupid) {
+                return;
+            }
+        }
+        foreach (['timeopen', 'timeclose'] as $field) {
+            if (!empty($data->$field)) {
+                $data->$field = $this->apply_date_offset($data->$field);
+            }
+        }
+        $DB->insert_record('interactivebook_overrides', $data);
     }
 
     /**

@@ -84,7 +84,29 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
     public function test_get_metadata(): void {
         $items = provider::get_metadata(new collection('mod_interactivebook'))->get_collection();
-        $this->assertCount(2, $items);
+        $this->assertCount(3, $items);
+    }
+
+    public function test_a_learner_with_only_an_override_is_found_exported_and_deleted(): void {
+        global $DB;
+        $course = get_course($this->book->course);
+        $learner = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_interactivebook');
+        $generator->create_override(['quizid' => $this->quiz->id, 'userid' => $learner->id, 'maxattempts' => 5]);
+
+        $this->assertEquals([$this->context->id], provider::get_contexts_for_userid($learner->id)->get_contextids());
+        $userlist = new userlist($this->context, 'mod_interactivebook');
+        provider::get_users_in_context($userlist);
+        $this->assertContains((int) $learner->id, array_map('intval', $userlist->get_userids()));
+
+        $this->export_context_data_for_user($learner->id, $this->context, 'mod_interactivebook');
+        $data = writer::with_context($this->context)->get_data(
+            ['Cells check (' . $this->quiz->id . ')', get_string('overrides', 'mod_interactivebook')]
+        );
+        $this->assertEquals(5, $data->maxattempts);
+
+        provider::delete_data_for_user(new approved_contextlist($learner, 'mod_interactivebook', [$this->context->id]));
+        $this->assertFalse($DB->record_exists('interactivebook_overrides', ['userid' => $learner->id]));
     }
 
     public function test_contexts_and_users(): void {

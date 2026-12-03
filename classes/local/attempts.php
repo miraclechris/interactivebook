@@ -157,7 +157,8 @@ class attempts {
     }
 
     /**
-     * Recalculates when the attempts in progress at a quiz are due, after its close date or time limit changes.
+     * Recalculates when the attempts in progress at a quiz are due, after its close date, time limit
+     * or overrides change. Each learner's overrides apply to their own attempts.
      *
      * @param stdClass $quiz The quiz record.
      * @return void
@@ -165,8 +166,10 @@ class attempts {
     public function update_time_due(stdClass $quiz): void {
         global $DB;
         $attempts = $DB->get_records(self::TABLE, ['quizid' => $quiz->id, 'state' => self::IN_PROGRESS]);
+        $overrides = new overrides($this->book, $this->context);
         foreach ($attempts as $attempt) {
-            $due = self::get_time_due($quiz, (int) $attempt->timestart, !empty($attempt->graded));
+            $userquiz = $overrides->apply($quiz, (int) $attempt->userid);
+            $due = self::get_time_due($userquiz, (int) $attempt->timestart, !empty($attempt->graded));
             if ($due != $attempt->timedue) {
                 $DB->set_field(self::TABLE, 'timedue', $due, ['id' => $attempt->id]);
             }
@@ -213,7 +216,7 @@ class attempts {
      *
      * Practice quizzes have no limit. A graded quiz may limit the number of attempts.
      *
-     * @param stdClass $quiz The quiz record.
+     * @param stdClass $quiz The quiz record, with the user's overrides applied.
      * @param int $userid The user id.
      * @return bool
      */
@@ -260,7 +263,8 @@ class attempts {
         global $DB;
 
         $quizzes = new quizzes($this->book, $this->context);
-        $quiz = $quizzes->get($quizid);
+        // The learner's own dates, time limit and attempts, if they have overrides.
+        $quiz = (new overrides($this->book, $this->context))->apply($quizzes->get($quizid), $userid);
         $slots = array_filter($quizzes->get_slots($quizid), [quizzes::class, 'is_usable']);
         if (!$slots) {
             return null;

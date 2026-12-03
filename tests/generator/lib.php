@@ -195,4 +195,26 @@ class mod_interactivebook_generator extends testing_module_generator {
         }
         return $item;
     }
+
+    /**
+     * Creates a quiz override for a user or group.
+     *
+     * @param array|stdClass $record quizid, userid or groupid, and any of timeopen, timeclose, timelimit
+     *     and maxattempts.
+     * @return stdClass The override.
+     */
+    public function create_override($record): stdClass {
+        global $DB;
+        $record = (object) (array) $record;
+        $sql = "SELECT b.*
+                  FROM {interactivebook} b
+                  JOIN {interactivebook_chapters} c ON c.bookid = b.id
+                  JOIN {interactivebook_items} i ON i.chapterid = c.id
+                  JOIN {interactivebook_quizzes} z ON z.itemid = i.id
+                 WHERE z.id = ?";
+        $book = $DB->get_record_sql($sql, [$record->quizid], MUST_EXIST);
+        $cm = get_coursemodule_from_instance('interactivebook', $book->id, $book->course, false, MUST_EXIST);
+        $manager = new \mod_interactivebook\local\overrides($book, context_module::instance($cm->id));
+        return $manager->save((int) $record->quizid, $record);
+    }
 }

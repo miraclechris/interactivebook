@@ -27,6 +27,7 @@
     * timing - When the quiz opens and closes and its time limit, or empty.
     * hasquestions, questions - number, name, missing.
     * questionsurl - URL of the questions page.
+    * overridesurl - URL of the quiz's overrides page, if the teacher can manage them; overridecount, how many there are.
 
     Example context (json):
     {
@@ -60,5 +61,8 @@
         <p>{{#str}} noquestionsyet, mod_interactivebook {{/str}}</p>
         {{/hasquestions}}
         <a class="btn btn-secondary btn-sm" href="{{questionsurl}}">{{#str}} managequestions, mod_interactivebook {{/str}}</a>
+        {{#overridesurl}}
+        <a class="btn btn-secondary btn-sm ms-1" href="{{overridesurl}}">{{#str}} overridesx, mod_interactivebook, {{overridecount}} {{/str}}</a>
+        {{/overridesurl}}
     </div>
 </div>

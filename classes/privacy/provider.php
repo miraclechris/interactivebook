@@ -26,13 +26,15 @@ use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use mod_interactivebook\local\attempts;
+use mod_interactivebook\local\overrides;
 use stdClass;
 
 /**
  * Privacy provider for mod_interactivebook.
  *
- * The book stores learners' quiz attempts. Each attempt's answers are a question usage, which
- * the core_question subsystem exports; deleting an attempt deletes its usage too.
+ * The book stores learners' quiz attempts, and overrides of quiz dates and attempts for
+ * individual learners. Each attempt's answers are a question usage, which the core_question
+ * subsystem exports; deleting an attempt deletes its usage too.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -61,6 +63,14 @@ class provider implements
             'fraction' => 'privacy:metadata:attempts:fraction',
             'timedue' => 'privacy:metadata:attempts:timedue',
         ], 'privacy:metadata:attempts');
+        $collection->add_database_table('interactivebook_overrides', [
+            'quizid' => 'privacy:metadata:overrides:quizid',
+            'userid' => 'privacy:metadata:overrides:userid',
+            'timeopen' => 'privacy:metadata:overrides:timeopen',
+            'timeclose' => 'privacy:metadata:overrides:timeclose',
+            'timelimit' => 'privacy:metadata:overrides:timelimit',
+            'maxattempts' => 'privacy:metadata:overrides:maxattempts',
+        ], 'privacy:metadata:overrides');
         $collection->add_subsystem_link('core_question', [], 'privacy:metadata:core_question');
         return $collection;
     }
@@ -71,13 +81,32 @@ class provider implements
      * @return string FROM and JOIN clauses, with ctx the context and a the attempt.
      */
     protected static function attempts_from_sql(): string {
+        return self::quizzes_from_sql() . "
+                JOIN {interactivebook_attempts} a ON a.quizid = z.id";
+    }
+
+    /**
+     * Returns the SQL joining a book's module context to its quiz overrides for users.
+     *
+     * @return string FROM and JOIN clauses, with ctx the context and o the override.
+     */
+    protected static function overrides_from_sql(): string {
+        return self::quizzes_from_sql() . "
+                JOIN {interactivebook_overrides} o ON o.quizid = z.id AND o.userid IS NOT NULL";
+    }
+
+    /**
+     * Returns the SQL joining a book's module context to its quizzes.
+     *
+     * @return string FROM and JOIN clauses, with ctx the context and z the quiz.
+     */
+    protected static function quizzes_from_sql(): string {
         return "FROM {context} ctx
                 JOIN {course_modules} cm ON cm.id = ctx.instanceid AND ctx.contextlevel = :contextlevel
                 JOIN {modules} m ON m.id = cm.module AND m.name = :modname
                 JOIN {interactivebook_chapters} ch ON ch.bookid = cm.instance
                 JOIN {interactivebook_items} i ON i.chapterid = ch.id
-                JOIN {interactivebook_quizzes} z ON z.itemid = i.id
-                JOIN {interactivebook_attempts} a ON a.quizid = z.id";
+                JOIN {interactivebook_quizzes} z ON z.itemid = i.id";
     }
 
     /**
@@ -88,10 +117,9 @@ class provider implements
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
         $contextlist = new contextlist();
-        $contextlist->add_from_sql(
-            "SELECT DISTINCT ctx.id " . self::attempts_from_sql() . " WHERE a.userid = :userid",
-            ['contextlevel' => CONTEXT_MODULE, 'modname' => 'interactivebook', 'userid' => $userid]
-        );
+        $params = ['contextlevel' => CONTEXT_MODULE, 'modname' => 'interactivebook', 'userid' => $userid];
+        $contextlist->add_from_sql("SELECT DISTINCT ctx.id " . self::attempts_from_sql() . " WHERE a.userid = :userid", $params);
+        $contextlist->add_from_sql("SELECT DISTINCT ctx.id " . self::overrides_from_sql() . " WHERE o.userid = :userid", $params);
         return $contextlist;
     }
 
@@ -106,11 +134,9 @@ class provider implements
         if (!$context instanceof context_module) {
             return;
         }
-        $userlist->add_from_sql(
-            'userid',
-            "SELECT a.userid " . self::attempts_from_sql() . " WHERE ctx.id = :contextid",
-            ['contextlevel' => CONTEXT_MODULE, 'modname' => 'interactivebook', 'contextid' => $context->id]
-        );
+        $params = ['contextlevel' => CONTEXT_MODULE, 'modname' => 'interactivebook', 'contextid' => $context->id];
+        $userlist->add_from_sql('userid', "SELECT a.userid " . self::attempts_from_sql() . " WHERE ctx.id = :contextid", $params);
+        $userlist->add_from_sql('userid', "SELECT o.userid " . self::overrides_from_sql() . " WHERE ctx.id = :contextid", $params);
     }
 
     /**
@@ -161,6 +187,27 @@ class provider implements
                     'timedue' => !empty($attempt->timedue) ? transform::datetime($attempt->timedue) : null,
                 ]);
             }
+
+            // The user's own overrides of quiz dates, time limit and attempts.
+            $sql = "SELECT o.*, z.name AS quizname
+                      FROM {interactivebook_overrides} o
+                      JOIN {interactivebook_quizzes} z ON z.id = o.quizid
+                      JOIN {interactivebook_items} i ON i.id = z.itemid
+                      JOIN {interactivebook_chapters} ch ON ch.id = i.chapterid
+                     WHERE ch.bookid = :bookid AND o.userid = :userid
+                  ORDER BY z.id";
+            foreach ($DB->get_records_sql($sql, ['bookid' => $book->id, 'userid' => $userid]) as $override) {
+                $subcontext = [
+                    format_string($override->quizname, true, ['context' => $context]) . ' (' . $override->quizid . ')',
+                    get_string('overrides', 'mod_interactivebook'),
+                ];
+                writer::with_context($context)->export_data($subcontext, (object) [
+                    'timeopen' => $override->timeopen ? transform::datetime($override->timeopen) : $override->timeopen,
+                    'timeclose' => $override->timeclose ? transform::datetime($override->timeclose) : $override->timeclose,
+                    'timelimit' => $override->timelimit,
+                    'maxattempts' => $override->maxattempts,
+                ]);
+            }
         }
     }
 
@@ -174,6 +221,7 @@ class provider implements
         $book = self::get_book($context);
         if ($book) {
             (new attempts($book, $context))->delete_all();
+            (new overrides($book, $context))->delete_for_user(null);
         }
     }
 
@@ -189,6 +237,7 @@ class provider implements
             $book = self::get_book($context);
             if ($book) {
                 (new attempts($book, $context))->delete_for_user($userid);
+                (new overrides($book, $context))->delete_for_user($userid);
             }
         }
     }
@@ -206,8 +255,10 @@ class provider implements
             return;
         }
         $manager = new attempts($book, $context);
+        $overrides = new overrides($book, $context);
         foreach ($userlist->get_userids() as $userid) {
             $manager->delete_for_user((int) $userid);
+            $overrides->delete_for_user((int) $userid);
         }
     }
 
