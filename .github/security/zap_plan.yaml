@@ -1,0 +1,55 @@
+# ZAP Automation Framework plan for .github/workflows/security.yml. CI only.
+# Scans the plugin's pages on a throwaway site as a logged-in user. The session cookie comes in
+# through ZAP_AUTH_HEADER_VALUE; logout is excluded so the scan cannot end its own session.
+env:
+  contexts:
+    - name: interactivebook
+      urls:
+        - ${ZAP_TARGET}/mod/interactivebook/view.php?id=${ZAP_CMID}
+      includePaths:
+        - ${ZAP_TARGET}/mod/interactivebook/.*
+      excludePaths:
+        - .*logout.*
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: requestor
+    requests:
+      - url: ${ZAP_TARGET}/mod/interactivebook/view.php?id=${ZAP_CMID}
+      - url: ${ZAP_TARGET}/mod/interactivebook/view.php?id=${ZAP_CMID}&chapterid=${ZAP_CHAPTER}
+      - url: ${ZAP_TARGET}/mod/interactivebook/quiz.php?id=${ZAP_CMID}&itemid=${ZAP_GRADEDITEM}
+      - url: ${ZAP_TARGET}/mod/interactivebook/questions.php?itemid=${ZAP_QUIZITEM}
+      - url: ${ZAP_TARGET}/mod/interactivebook/item.php?cmid=${ZAP_CMID}&chapterid=${ZAP_CHAPTER}&id=${ZAP_QUIZITEM}
+      - url: ${ZAP_TARGET}/mod/interactivebook/item.php?cmid=${ZAP_CMID}&chapterid=${ZAP_CHAPTER}&type=text
+      - url: ${ZAP_TARGET}/mod/interactivebook/item.php?cmid=${ZAP_CMID}&chapterid=${ZAP_CHAPTER}&type=link
+      - url: ${ZAP_TARGET}/mod/interactivebook/edit.php?cmid=${ZAP_CMID}&id=${ZAP_CHAPTER}
+      - url: ${ZAP_TARGET}/mod/interactivebook/index.php?id=${ZAP_COURSE}
+  - type: spider
+    parameters:
+      context: interactivebook
+      maxDuration: 3
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: activeScan
+    parameters:
+      context: interactivebook
+      maxRuleDurationInMins: 2
+      maxScanDurationInMins: 25
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk/report
+      reportFile: zap-report-${ZAP_ROLE}
+    risks: [high, medium, low, info]
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: /zap/wrk/report
+      reportFile: zap-report-${ZAP_ROLE}
+    risks: [high, medium]
+  - type: exitStatus
+    parameters:
+      errorLevel: High
+      warnLevel: Medium

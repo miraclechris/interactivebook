@@ -1,0 +1,4 @@
+# The security scan helpers are CI tooling, not plugin code.
+filter:
+  notPaths:
+    - .github/security

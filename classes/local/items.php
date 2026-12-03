@@ -19,6 +19,11 @@ namespace mod_interactivebook\local;
 use context_module;
 use stdClass;
 
+defined('MOODLE_INTERNAL') || die();
+
+// For EDITOR_UNLIMITED_FILES, used outside forms too (for example by the data generator).
+require_once($CFG->libdir . '/formslib.php');
+
 /**
  * Reads and changes the content items inside the chapters of one interactive book.
  *

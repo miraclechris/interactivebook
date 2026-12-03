@@ -1,0 +1,150 @@
+name: Security scans
+
+# Three independent checks for security problems. See .github/security for their configuration.
+# - Semgrep: pattern rules for PHP and the OWASP Top 10.
+# - Psalm taint analysis: follows user input from required_param(), optional_param() and
+#   data_submitted() to SQL and HTML output.
+# - ZAP: attacks the plugin's pages on a throwaway Moodle site, as a teacher and as a learner.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-24.04
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Semgrep
+        run: >
+          semgrep scan --error --metrics off
+          --config p/php --config p/owasp-top-ten
+          --exclude tests --exclude .github
+
+  psalm:
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: 'postgres'
+          POSTGRES_HOST_AUTH_METHOD: 'trust'
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          ini-values: max_input_vars=5000
+          coverage: none
+
+      - name: Initialise moodle-plugin-ci
+        run: |
+          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          echo $(cd ci/bin; pwd) >> $GITHUB_PATH
+          echo $(cd ci/vendor/bin; pwd) >> $GITHUB_PATH
+          sudo locale-gen en_AU.UTF-8
+
+      - name: Install Moodle with the plugin
+        run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1 --no-init
+        env:
+          DB: pgsql
+          MOODLE_BRANCH: MOODLE_500_STABLE
+
+      - name: Install Psalm
+        run: composer require -n --working-dir=psalm "vimeo/psalm:^6"
+
+      - name: Psalm taint analysis
+        run: |
+          cd plugin/.github/security
+          sed "s#@DIRROOT@#$GITHUB_WORKSPACE/moodle#g" psalm.xml > psalm.ci.xml
+          php -d memory_limit=6G $GITHUB_WORKSPACE/psalm/vendor/bin/psalm --config=psalm.ci.xml \
+            --taint-analysis --no-cache --threads=4 --no-progress --output-format=github
+        env:
+          MOODLE_CONFIG: ${{ github.workspace }}/moodle/config.php
+
+  zap:
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: 'postgres'
+          POSTGRES_HOST_AUTH_METHOD: 'trust'
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          ini-values: max_input_vars=5000
+          coverage: none
+
+      - name: Initialise moodle-plugin-ci
+        run: |
+          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          echo $(cd ci/bin; pwd) >> $GITHUB_PATH
+          echo $(cd ci/vendor/bin; pwd) >> $GITHUB_PATH
+          sudo locale-gen en_AU.UTF-8
+
+      - name: Install Moodle with the plugin
+        run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1 --no-init
+        env:
+          DB: pgsql
+          MOODLE_BRANCH: MOODLE_500_STABLE
+
+      - name: Build a test course and start the site
+        run: |
+          sed -i "s#^\$CFG->wwwroot *=.*#\$CFG->wwwroot = 'http://localhost:8080';#" moodle/config.php
+          php plugin/.github/security/zap_setup.php $GITHUB_WORKSPACE/moodle/config.php >> $GITHUB_ENV
+          cd moodle
+          PHP_CLI_SERVER_WORKERS=4 nohup php -d expose_php=0 -S localhost:8080 > /tmp/php-server.log 2>&1 &
+          sleep 3
+          curl -sf -o /dev/null http://localhost:8080/login/index.php
+
+      - name: Install Playwright for logging in
+        run: |
+          cd plugin/.github/security
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Pull ZAP
+        run: docker pull -q zaproxy/zap-stable
+
+      - name: ZAP scan as a teacher
+        run: plugin/.github/security/zap_scan.sh teacher zapteacher Zap-teacher-1
+
+      - name: ZAP scan as a learner
+        if: ${{ !cancelled() }}
+        run: plugin/.github/security/zap_scan.sh student zapstudent Zap-student-1
+
+      - name: Upload ZAP reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZAP reports
+          path: zap/report
