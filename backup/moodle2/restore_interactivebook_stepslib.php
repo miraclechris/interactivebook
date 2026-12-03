@@ -26,7 +26,7 @@
 /**
  * Reads interactivebook.xml and recreates the activity.
  */
-class restore_interactivebook_activity_structure_step extends restore_activity_structure_step {
+class restore_interactivebook_activity_structure_step extends restore_questions_activity_structure_step {
     /**
      * Declares the paths to process.
      *
@@ -37,7 +37,14 @@ class restore_interactivebook_activity_structure_step extends restore_activity_s
             new restore_path_element('interactivebook', '/activity/interactivebook'),
             new restore_path_element('interactivebook_chapter', '/activity/interactivebook/chapters/chapter'),
             new restore_path_element('interactivebook_item', '/activity/interactivebook/chapters/chapter/items/item'),
+            new restore_path_element('interactivebook_quiz', '/activity/interactivebook/chapters/chapter/items/item/quiz'),
         ];
+        $slot = new restore_path_element(
+            'interactivebook_slot',
+            '/activity/interactivebook/chapters/chapter/items/item/quiz/slots/slot'
+        );
+        $paths[] = $slot;
+        $this->add_question_references($slot, $paths);
 
         return $this->prepare_activity_structure($paths);
     }
@@ -91,6 +98,69 @@ class restore_interactivebook_activity_structure_step extends restore_activity_s
         $newitemid = $DB->insert_record('interactivebook_items', $data);
         // True: the item's files are restored under the new id in after_execute().
         $this->set_mapping('interactivebook_item', $oldid, $newitemid, true);
+    }
+
+    /**
+     * Inserts one restored quiz.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    protected function process_interactivebook_quiz($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $oldid = $data->id;
+        $data->itemid = $this->get_new_parentid('interactivebook_item');
+
+        $newid = $DB->insert_record('interactivebook_quizzes', $data);
+        $this->set_mapping('interactivebook_quiz', $oldid, $newid);
+    }
+
+    /**
+     * Inserts one restored quiz slot.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    protected function process_interactivebook_slot($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $oldid = $data->id;
+        $data->quizid = $this->get_new_parentid('interactivebook_quiz');
+
+        $newid = $DB->insert_record('interactivebook_slots', $data);
+        $this->set_mapping('interactivebook_slot', $oldid, $newid);
+    }
+
+    /**
+     * Inserts a slot's question reference, pointing at the restored question if it was in the backup.
+     *
+     * Core's version assumes the parent is a core Quiz slot, so this one names the book's slot.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    public function process_question_reference($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $data->usingcontextid = $this->get_mappingid('context', $data->usingcontextid);
+        $data->itemid = $this->get_new_parentid('interactivebook_slot');
+        if ($entry = $this->get_mappingid('question_bank_entry', $data->questionbankentryid)) {
+            $data->questionbankentryid = $entry;
+        }
+        $DB->insert_record('question_references', $data);
+    }
+
+    /**
+     * Records a restored question usage. Learner attempts are not restored yet, so there are none.
+     *
+     * @param int $newusageid The new usage id.
+     * @return void
+     */
+    protected function inform_new_usage_id($newusageid) {
     }
 
     /**

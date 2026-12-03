@@ -187,4 +187,86 @@ final class backup_restore_test extends \advanced_testcase {
         $restoredbook = reset($books);
         $this->assertEquals(0, $linkcmid($restoredbook->instance));
     }
+
+    /**
+     * Quizzes keep their questions: a duplicate uses the same bank questions, and a restored
+     * course uses the restored bank's copies.
+     */
+    public function test_quiz_questions_are_kept(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $CFG->backup_file_logger_level = \backup::LOG_NONE;
+
+        $course = $this->getDataGenerator()->create_course();
+        $qbank = $this->getDataGenerator()->create_module('qbank', ['course' => $course->id]);
+        $questiongenerator = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $category = $questiongenerator->create_question_category(['contextid' => \context_module::instance($qbank->cmid)->id]);
+        $tf = $questiongenerator->create_question('truefalse', null, ['category' => $category->id, 'name' => 'TF']);
+        $sa = $questiongenerator->create_question('shortanswer', null, ['category' => $category->id, 'name' => 'SA']);
+
+        $book = $this->getDataGenerator()->create_module('interactivebook', ['course' => $course->id]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_interactivebook');
+        $chapter = $generator->create_chapter(['bookid' => $book->id]);
+        $generator->create_quiz_item(['chapterid' => $chapter->id, 'name' => 'Check', 'questionids' => [$sa->id, $tf->id]]);
+
+        $quizof = function (int $cmid): array {
+            global $DB;
+            $cm = get_coursemodule_from_id('interactivebook', $cmid);
+            $book = $DB->get_record('interactivebook', ['id' => $cm->instance]);
+            $manager = new \mod_interactivebook\local\quizzes($book, \context_module::instance($cmid));
+            $item = $DB->get_record_sql(
+                "SELECT i.* FROM {interactivebook_items} i JOIN {interactivebook_chapters} c ON c.id = i.chapterid
+                  WHERE c.bookid = ? AND i.type = 'quiz'",
+                [$book->id]
+            );
+            $quiz = $manager->get_for_item($item->id);
+            return [$quiz->name, array_values($manager->get_slots($quiz->id))];
+        };
+
+        // Duplicate: same name, same questions in the same order, from the same bank.
+        $newcm = duplicate_module($course, get_fast_modinfo($course)->get_cm($book->cmid));
+        [$name, $slots] = $quizof($newcm->id);
+        $this->assertSame('Check', $name);
+        $this->assertSame([(int) $sa->id, (int) $tf->id], array_map(fn($s) => (int) $s->questionid, $slots));
+
+        // Course restore: the questions come from the restored bank.
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id
+        );
+        $bc->execute_plan();
+        $backupid = $bc->get_backupid();
+        $bc->destroy();
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'R1', $course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $rc->execute_precheck();
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $modinfo = get_fast_modinfo($newcourseid);
+        $banks = $modinfo->get_instances_of('qbank');
+        $newbankcontext = \context_module::instance(reset($banks)->id);
+        foreach ($modinfo->get_instances_of('interactivebook') as $cm) {
+            [$name, $slots] = $quizof($cm->id);
+            $this->assertSame('Check', $name);
+            $this->assertSame(['SA', 'TF'], array_map(fn($s) => $s->name, $slots));
+            foreach ($slots as $slot) {
+                $this->assertEquals($newbankcontext->id, $slot->contextid);
+            }
+        }
+    }
 }

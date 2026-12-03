@@ -26,7 +26,7 @@
 /**
  * Defines the structure of interactivebook.xml in a backup.
  */
-class backup_interactivebook_activity_structure_step extends backup_activity_structure_step {
+class backup_interactivebook_activity_structure_step extends backup_questions_activity_structure_step {
     /**
      * Builds the backup tree.
      *
@@ -47,14 +47,25 @@ class backup_interactivebook_activity_structure_step extends backup_activity_str
             'sortorder', 'type', 'content', 'contentformat', 'linkcmid', 'timecreated', 'timemodified',
         ]);
 
+        $quiz = new backup_nested_element('quiz', ['id'], ['name', 'timecreated', 'timemodified']);
+        $slots = new backup_nested_element('slots');
+        $slot = new backup_nested_element('slot', ['id'], ['slot', 'maxmark']);
+
         $book->add_child($chapters);
         $chapters->add_child($chapter);
         $chapter->add_child($items);
         $items->add_child($item);
+        $item->add_child($quiz);
+        $quiz->add_child($slots);
+        $slots->add_child($slot);
+        // Each slot's question_references row, as the core Quiz does.
+        $this->add_question_references($slot, 'mod_interactivebook', 'slot');
 
         $book->set_source_table('interactivebook', ['id' => backup::VAR_ACTIVITYID]);
         $chapter->set_source_table('interactivebook_chapters', ['bookid' => backup::VAR_PARENTID], 'sortorder ASC');
         $item->set_source_table('interactivebook_items', ['chapterid' => backup::VAR_PARENTID], 'sortorder ASC');
+        $quiz->set_source_table('interactivebook_quizzes', ['itemid' => backup::VAR_PARENTID]);
+        $slot->set_source_table('interactivebook_slots', ['quizid' => backup::VAR_PARENTID], 'slot ASC');
 
         $book->annotate_files('mod_interactivebook', 'intro', null);
         $item->annotate_files('mod_interactivebook', 'item', 'id');

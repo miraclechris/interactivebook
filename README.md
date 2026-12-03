@@ -6,7 +6,7 @@ A Moodle activity that presents content in chapters, like the core Book, with in
 - Quizzes that use questions from the Question Bank. A quiz can be graded, with its own gradebook item, or ungraded for self-assessment.
 - Links to other activities, such as an Assignment that uses Turnitin, showing the learner's status.
 
-**Status:** early development (alpha). Chapters can hold rich text, H5P packages and links to other activities. Quizzes arrive in later releases.
+**Status:** early development (alpha). Chapters can hold rich text, H5P packages, links to other activities and quizzes built from the Question Bank. Learners can take quizzes from the next release.
 
 H5P packages use Moodle's own H5P player, so their content types must be installed on the site (*Site administration > H5P > Manage H5P content types*), or the teacher who uploads a package must be allowed to install them (`moodle/h5p:updatelibraries`).
 

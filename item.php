@@ -15,7 +15,8 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Adds or edits a content item in a chapter: a block of text, an H5P package or a linked activity.
+ * Adds or edits a content item in a chapter: a block of text, an H5P package, a linked activity
+ * or a quiz.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -26,9 +27,11 @@ require(__DIR__ . '/../../config.php');
 
 use mod_interactivebook\form\h5p_item_form;
 use mod_interactivebook\form\link_item_form;
+use mod_interactivebook\form\quiz_item_form;
 use mod_interactivebook\form\text_item_form;
 use mod_interactivebook\local\chapters;
 use mod_interactivebook\local\items;
+use mod_interactivebook\local\quizzes;
 
 $cmid = required_param('cmid', PARAM_INT);           // Course module id.
 $chapterid = required_param('chapterid', PARAM_INT); // Chapter the item belongs to.
@@ -73,6 +76,12 @@ if ($type === items::TYPE_H5P) {
     $form = new h5p_item_form($PAGE->url);
     $data = $manager->prepare_h5p_form($chapter->id, $item);
     $heading = get_string($item ? 'edith5p' : 'addh5p', 'mod_interactivebook');
+} else if ($type === items::TYPE_QUIZ) {
+    $form = new quiz_item_form($PAGE->url);
+    $data = $item ? (object) ['name' => (new quizzes($book, $context))->get_for_item($item->id)->name] : new stdClass();
+    $data->id = $id;
+    $data->chapterid = $chapter->id;
+    $heading = get_string($item ? 'editquiz' : 'addquiz', 'mod_interactivebook');
 } else if ($type === items::TYPE_LINK) {
     $form = new link_item_form($PAGE->url, ['activities' => $manager->get_linkable_activities()]);
     $data = $manager->prepare_link_form($chapter->id, $item);
@@ -91,6 +100,12 @@ if ($form->is_cancelled()) {
 } else if ($formdata = $form->get_data()) {
     if ($type === items::TYPE_H5P) {
         $manager->save_h5p($chapter->id, $formdata, $id);
+    } else if ($type === items::TYPE_QUIZ) {
+        $saved = (new quizzes($book, $context))->save($chapter->id, $formdata, $id);
+        if (!$id) {
+            // A new quiz has no questions yet, so go straight to adding them.
+            redirect(new moodle_url('/mod/interactivebook/questions.php', ['cmid' => $cm->id, 'itemid' => $saved->id]));
+        }
     } else if ($type === items::TYPE_LINK) {
         $manager->save_link($chapter->id, $formdata, $id);
     } else {

@@ -149,4 +149,30 @@ class mod_interactivebook_generator extends testing_module_generator {
 
         return $manager->save_link($chapter->id, (object) ['linkcmid' => $record->linkcmid]);
     }
+
+    /**
+     * Adds a quiz to the end of a chapter, optionally with questions.
+     *
+     * @param array|stdClass $record Needs chapterid. Optional: name, questionids (in order).
+     * @return stdClass The item record.
+     */
+    public function create_quiz_item($record): stdClass {
+        global $DB;
+
+        $record = (object) (array) $record;
+        if (empty($record->chapterid)) {
+            throw new coding_exception('The quiz item generator needs a chapterid');
+        }
+        $chapter = $DB->get_record('interactivebook_chapters', ['id' => $record->chapterid], '*', MUST_EXIST);
+        $book = $DB->get_record('interactivebook', ['id' => $chapter->bookid], '*', MUST_EXIST);
+        $cm = get_coursemodule_from_instance('interactivebook', $book->id, $book->course, false, MUST_EXIST);
+        $manager = new \mod_interactivebook\local\quizzes($book, context_module::instance($cm->id));
+
+        $item = $manager->save($chapter->id, (object) ['name' => $record->name ?? 'Quiz']);
+        $quiz = $manager->get_for_item($item->id);
+        foreach ($record->questionids ?? [] as $questionid) {
+            $manager->add_question($quiz->id, $questionid);
+        }
+        return $item;
+    }
 }

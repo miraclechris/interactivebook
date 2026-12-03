@@ -22,8 +22,8 @@ use stdClass;
 /**
  * Reads and changes the content items inside the chapters of one interactive book.
  *
- * An item is one block of content in a chapter: a piece of text, an H5P package or a
- * link to another activity in the course. Items
+ * An item is one block of content in a chapter: a piece of text, an H5P package, a
+ * link to another activity in the course or a quiz. Items
  * are kept in order by sortorder within their chapter. Files used by an item
  * live in the "item" file area with the item id as itemid.
  *
@@ -46,8 +46,11 @@ class items {
     /** @var string A link to another activity in the course, shown as a status card. */
     public const TYPE_LINK = 'link';
 
+    /** @var string A quiz of questions from the question bank. Its settings live in quizzes::TABLE. */
+    public const TYPE_QUIZ = 'quiz';
+
     /** @var string[] Every item type, used to validate input. */
-    public const TYPES = [self::TYPE_TEXT, self::TYPE_H5P, self::TYPE_LINK];
+    public const TYPES = [self::TYPE_TEXT, self::TYPE_H5P, self::TYPE_LINK, self::TYPE_QUIZ];
 
     /** @var string The file area for files embedded in items. */
     public const FILEAREA = 'item';
@@ -316,6 +319,27 @@ class items {
     }
 
     /**
+     * Adds a quiz item at the end of a chapter, or records a change to an existing one.
+     *
+     * The quiz's own settings are saved by quizzes::save(), which calls this.
+     *
+     * @param int $chapterid The chapter id.
+     * @param int $id The item id, or 0 to add a new quiz item.
+     * @return stdClass The item.
+     */
+    public function save_quiz_item(int $chapterid, int $id = 0): stdClass {
+        global $DB;
+        $this->require_chapter($chapterid);
+
+        $item = $this->get_or_create($chapterid, self::TYPE_QUIZ, $id);
+        $item->timemodified = time();
+        $DB->update_record(self::TABLE, $item);
+
+        $this->chapter_changed($chapterid);
+        return $item;
+    }
+
+    /**
      * Returns the package file of an H5P item.
      *
      * @param stdClass $item The item.
@@ -346,6 +370,9 @@ class items {
         if ($item->type === self::TYPE_H5P && ($file = $this->get_h5p_file($item))) {
             $this->delete_h5p_content($file);
         }
+        if ($item->type === self::TYPE_QUIZ) {
+            (new quizzes($this->book, $this->context))->delete_for_item($item->id);
+        }
         get_file_storage()->delete_area_files($this->context->id, 'mod_interactivebook', self::FILEAREA, $item->id);
         $DB->delete_records(self::TABLE, ['id' => $item->id]);
 
@@ -366,6 +393,9 @@ class items {
         foreach ($DB->get_records(self::TABLE, ['chapterid' => $chapterid], '', 'id, type') as $item) {
             if ($item->type === self::TYPE_H5P && ($file = $this->get_h5p_file($item))) {
                 $this->delete_h5p_content($file);
+            }
+            if ($item->type === self::TYPE_QUIZ) {
+                (new quizzes($this->book, $this->context))->delete_for_item($item->id);
             }
             $fs->delete_area_files($this->context->id, 'mod_interactivebook', self::FILEAREA, $item->id);
         }
@@ -407,6 +437,9 @@ class items {
         if ($item->type === self::TYPE_LINK) {
             return $this->format_link($item);
         }
+        if ($item->type === self::TYPE_QUIZ) {
+            return $this->format_quiz($item);
+        }
 
         $content = file_rewrite_pluginfile_urls(
             $item->content,
@@ -442,6 +475,43 @@ class items {
         // learners take the content out of the book.
         $config = (object) ['frame' => 1, 'copyright' => 1, 'export' => 0, 'embed' => 0];
         return \core_h5p\player::display($url->out(false), $config, true, 'mod_interactivebook');
+    }
+
+    /**
+     * Returns a quiz item.
+     *
+     * Learners cannot take quizzes yet, so they see nothing. Editors see the quiz name and
+     * its questions, with a link to manage them.
+     *
+     * @param stdClass $item The item.
+     * @return string HTML, or an empty string for learners.
+     */
+    protected function format_quiz(stdClass $item): string {
+        global $OUTPUT;
+
+        if (!has_capability('mod/interactivebook:edit', $this->context)) {
+            return '';
+        }
+        $manager = new quizzes($this->book, $this->context);
+        $quiz = $manager->get_for_item($item->id);
+        $questions = [];
+        foreach ($manager->get_slots($quiz->id) as $slot) {
+            $questions[] = [
+                'number' => $slot->slot,
+                'name' => $slot->questionid ? format_string($slot->name, true, ['context' => $this->context, 'escape' => false])
+                    : get_string('questionmissing', 'mod_interactivebook'),
+                'missing' => !$slot->questionid,
+            ];
+        }
+        return $OUTPUT->render_from_template('mod_interactivebook/quiz_summary', [
+            'name' => format_string($quiz->name, true, ['context' => $this->context, 'escape' => false]),
+            'questions' => $questions,
+            'hasquestions' => !empty($questions),
+            'questionsurl' => (new \moodle_url('/mod/interactivebook/questions.php', [
+                'cmid' => $this->context->instanceid,
+                'itemid' => $item->id,
+            ]))->out(false),
+        ]);
     }
 
     /**

@@ -1,0 +1,74 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_interactivebook/quiz_questions
+
+    The questions in a book's quiz, with controls to preview, reorder and remove them.
+
+    Context variables required for this template:
+    * name - Quiz name.
+    * returnurl - URL of the chapter.
+    * hasquestions, questions - number, name, missing, type, maxmark, previewurl, moveupurl, movedownurl, removeurl.
+
+    Example context (json):
+    {
+        "name": "Check your understanding",
+        "returnurl": "#",
+        "hasquestions": true,
+        "questions": [
+            {"number": 1, "name": "Cell parts", "missing": false, "type": "Multiple choice", "maxmark": "1",
+             "previewurl": "#", "moveupurl": null, "movedownurl": "#", "removeurl": "#"}
+        ]
+    }
+}}
+<div class="mod_interactivebook-quizquestions">
+    <h2>{{name}}</h2>
+    <p><a href="{{returnurl}}">{{#str}} backtochapter, mod_interactivebook {{/str}}</a></p>
+    <h3>{{#str}} questionsinquiz, mod_interactivebook {{/str}}</h3>
+    {{#hasquestions}}
+    <table class="table table-sm generaltable" id="mod_interactivebook-slots">
+        <thead>
+            <tr>
+                <th scope="col">#</th>
+                <th scope="col">{{#str}} questionname, question {{/str}}</th>
+                <th scope="col">{{#str}} questiontype, question {{/str}}</th>
+                <th scope="col">{{#str}} marks, mod_interactivebook {{/str}}</th>
+                <th scope="col"><span class="visually-hidden">{{#str}} actions {{/str}}</span></th>
+            </tr>
+        </thead>
+        <tbody>
+        {{#questions}}
+            <tr data-slot="{{number}}">
+                <td>{{number}}</td>
+                <td>{{#missing}}<span class="text-danger">{{name}}</span>{{/missing}}{{^missing}}{{name}}{{/missing}}</td>
+                <td>{{type}}</td>
+                <td>{{maxmark}}</td>
+                <td class="text-nowrap">
+                    {{#previewurl}}<a href="{{previewurl}}" target="questionpreview">{{#pix}} t/preview, core, {{#str}} previewquestionx, mod_interactivebook, {{number}} {{/str}} {{/pix}}</a>{{/previewurl}}
+                    {{#moveupurl}}<a href="{{moveupurl}}">{{#pix}} t/up, core, {{#str}} movequestionupx, mod_interactivebook, {{number}} {{/str}} {{/pix}}</a>{{/moveupurl}}
+                    {{#movedownurl}}<a href="{{movedownurl}}">{{#pix}} t/down, core, {{#str}} movequestiondownx, mod_interactivebook, {{number}} {{/str}} {{/pix}}</a>{{/movedownurl}}
+                    <a href="{{removeurl}}">{{#pix}} t/delete, core, {{#str}} removequestionx, mod_interactivebook, {{number}} {{/str}} {{/pix}}</a>
+                </td>
+            </tr>
+        {{/questions}}
+        </tbody>
+    </table>
+    {{/hasquestions}}
+    {{^hasquestions}}
+    <p>{{#str}} noquestionsyet, mod_interactivebook {{/str}}</p>
+    {{/hasquestions}}
+</div>

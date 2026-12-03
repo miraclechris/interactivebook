@@ -40,6 +40,11 @@ class behat_mod_interactivebook_generator extends behat_generator_base {
                 'required' => ['book', 'title'],
                 'switchids' => ['book' => 'bookid'],
             ],
+            'quizzes' => [
+                'singular' => 'quiz',
+                'datagenerator' => 'quiz_item',
+                'required' => ['book', 'chapter', 'name'],
+            ],
         ];
     }
 
@@ -52,5 +57,24 @@ class behat_mod_interactivebook_generator extends behat_generator_base {
     protected function get_book_id(string $bookname): int {
         $cm = $this->get_cm_by_activity_name('interactivebook', $bookname);
         return $cm->instance;
+    }
+
+    /**
+     * Turns the book and chapter names of a quiz into a chapter id.
+     *
+     * @param array $data The row data.
+     * @return array
+     */
+    protected function preprocess_quiz_item(array $data): array {
+        global $DB;
+        $bookid = $this->get_book_id($data['book']);
+        $data['chapterid'] = $DB->get_field(
+            'interactivebook_chapters',
+            'id',
+            ['bookid' => $bookid, 'title' => $data['chapter']],
+            MUST_EXIST
+        );
+        unset($data['book'], $data['chapter']);
+        return $data;
     }
 }
