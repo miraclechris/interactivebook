@@ -25,8 +25,15 @@ docker run --rm --network host -v "$work:/zap/wrk:rw" \
     -e ZAP_TARGET=http://localhost:8080 -e ZAP_ROLE="$role" \
     -e ZAP_COURSE -e ZAP_CMID -e ZAP_CHAPTER -e ZAP_QUIZITEM -e ZAP_GRADEDITEM \
     -e ZAP_AUTH_HEADER=Cookie -e ZAP_AUTH_HEADER_VALUE="$cookie" -e ZAP_AUTH_HEADER_SITE=localhost \
-    zaproxy/zap-stable zap.sh -cmd -autorun /zap/wrk/zap_plan.yaml
-status=$?
+    zaproxy/zap-stable zap.sh -cmd -autorun /zap/wrk/zap_plan.yaml 2>&1 | tee "$work/zap-$role.log"
+status=${PIPESTATUS[0]}
+
+# A spider that cannot open the book has scanned almost nothing, so that is a failure too.
+if grep -q 'spider error accessing URL' "$work/zap-$role.log"; then
+    echo "ZAP could not open the book page as $role. Web server log:"
+    grep -v ' \[200\]: \| Accepted$\| Closing$' /tmp/php-server.log | tail -30
+    status=1
+fi
 
 {
     echo "## ZAP scan as $role"
