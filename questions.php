@@ -101,6 +101,16 @@ if ($add || $addnew) {
             }
         }
     }
+} else if (optional_param('addrandom', '', PARAM_RAW) !== '' && data_submitted()) {
+    require_sesskey();
+    // The category comes as "categoryid,contextid", as in core's category menus.
+    $randomcategory = (int) explode(',', optional_param('randomcategory', '', PARAM_SEQUENCE))[0];
+    $added = $manager->add_random_questions(
+        $quiz->id,
+        $randomcategory,
+        optional_param('randomsubcategories', 0, PARAM_BOOL),
+        optional_param('randomcount', 1, PARAM_INT)
+    );
 } else if ($action && $slotid) {
     require_sesskey();
     if ($action === 'remove') {
@@ -126,12 +136,21 @@ foreach ($slots as $slot) {
         'sesskey' => sesskey(),
     ]))->out(false);
     $preview = $manager->get_preview_url($slot);
+    if ($slot->random) {
+        $name = $manager->describe_random_slot($slot);
+        $type = get_string('randomquestion', 'mod_interactivebook');
+    } else if ($slot->questionid) {
+        $name = format_string($slot->name, true, ['context' => $context, 'escape' => false]);
+        $type = question_bank::get_qtype_name($slot->qtype);
+    } else {
+        $name = get_string('questionmissing', 'mod_interactivebook');
+        $type = '';
+    }
     $questions[] = [
         'number' => $slot->slot,
-        'name' => $slot->questionid ? format_string($slot->name, true, ['context' => $context, 'escape' => false])
-            : get_string('questionmissing', 'mod_interactivebook'),
-        'missing' => !$slot->questionid,
-        'type' => $slot->questionid ? question_bank::get_qtype_name($slot->qtype) : '',
+        'name' => $name,
+        'missing' => !quizzes::is_usable($slot),
+        'type' => $type,
         'maxmark' => format_float($slot->maxmark, -1),
         'previewurl' => $preview ? $preview->out(false) : null,
         'moveupurl' => $slot->slot > 1 ? $slotaction('moveup') : null,
@@ -199,6 +218,25 @@ if ($canpick) {
     unset($pagevars['filter']['category']['filteroptions']);
     $view = new picker_view($contexts, $pageurl, $course, $bankcm, $pagevars, ['itemid' => $item->id]);
     $view->display();
+
+    // Random questions: any question from a category, picked when each attempt starts. As in the
+    // core Quiz, this needs permission to use every question in the bank.
+    if (has_capability('moodle/question:useall', $bankcontext)) {
+        $categories = [];
+        foreach (\qbank_managecategories\helper::question_category_options([$bankcontext]) as $group) {
+            $categories += $group;
+        }
+        echo $OUTPUT->render_from_template('mod_interactivebook/add_random', [
+            'actionurl' => $pageurl->out(false),
+            'sesskey' => sesskey(),
+            'categories' => array_map(
+                fn($value, $label) => ['value' => $value, 'label' => $label, 'selected' => $value === $pagevars['cat']],
+                array_keys($categories),
+                array_values($categories)
+            ),
+            'counts' => array_map(fn($n) => ['value' => $n], range(1, 20)),
+        ]);
+    }
 } else {
     echo $OUTPUT->notification(get_string('nobankaccess', 'mod_interactivebook'), 'info', false);
 }

@@ -515,11 +515,17 @@ class items {
 
         $questions = [];
         foreach ($manager->get_slots($quiz->id) as $slot) {
+            if ($slot->random) {
+                $name = $manager->describe_random_slot($slot);
+            } else if ($slot->questionid) {
+                $name = format_string($slot->name, true, ['context' => $this->context, 'escape' => false]);
+            } else {
+                $name = get_string('questionmissing', 'mod_interactivebook');
+            }
             $questions[] = [
                 'number' => $slot->slot,
-                'name' => $slot->questionid ? format_string($slot->name, true, ['context' => $this->context, 'escape' => false])
-                    : get_string('questionmissing', 'mod_interactivebook'),
-                'missing' => !$slot->questionid,
+                'name' => $name,
+                'missing' => !quizzes::is_usable($slot),
             ];
         }
         return $OUTPUT->render_from_template('mod_interactivebook/quiz_summary', [
@@ -527,6 +533,7 @@ class items {
             'typelabel' => get_string($quiz->graded ? 'gradedquiz' : 'practicequiz', 'mod_interactivebook'),
             'grading' => $quiz->graded ? quizzes::describe_grading($quiz) : '',
             'standalone' => !empty($quiz->standalone),
+            'timing' => implode(' ', quizzes::describe_timing($quiz)),
             'questions' => $questions,
             'hasquestions' => !empty($questions),
             'questionsurl' => (new \moodle_url('/mod/interactivebook/questions.php', [

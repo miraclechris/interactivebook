@@ -24,6 +24,7 @@
     * typelabel - Practice quiz or Graded quiz.
     * grading - How a graded quiz is graded, or empty.
     * standalone - True if the quiz is shown on its own page.
+    * timing - When the quiz opens and closes and its time limit, or empty.
     * hasquestions, questions - number, name, missing.
     * questionsurl - URL of the questions page.
 
@@ -44,6 +45,9 @@
         {{#grading}}
         <p class="small">{{grading}}</p>
         {{/grading}}
+        {{#timing}}
+        <p class="small">{{timing}}</p>
+        {{/timing}}
         {{#standalone}}
         <p class="small">{{#str}} quizstandaloneinfo, mod_interactivebook {{/str}}</p>
         {{/standalone}}

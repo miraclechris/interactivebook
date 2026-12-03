@@ -86,3 +86,20 @@ Feature: Add a quiz with questions from the question bank to a chapter
     And I press "id_submitbutton"
     Then I should see "Questions added: 1"
     And I should see "Mitochondria" in the "#mod_interactivebook-slots" "css_element"
+
+  Scenario: A teacher adds random questions and each learner gets questions from the category
+    Given the following "mod_interactivebook > quizzes" exist:
+      | book         | chapter | name        |
+      | Cell biology | Cells   | Random mix  |
+    And I am on the "Cell biology" "interactivebook activity" page logged in as teacher1
+    And I turn editing mode on
+    When I click on "Edit questions" "link"
+    And I set the field "Number of random questions" to "2"
+    And I press "Add random questions"
+    Then I should see "Random question from Default for Biology bank (2 questions)" in the "#mod_interactivebook-slots" "css_element"
+    And I log out
+    And I am on the "Cell biology" "interactivebook activity" page logged in as student1
+    And I should see "Questions: 2."
+    And I press "Start"
+    And I should see "Cells have a nucleus."
+    And I should see "What does it do?"

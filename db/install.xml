@@ -72,13 +72,20 @@
         <FIELD NAME="grademethod" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 highest, 2 average, 3 first, 4 last attempt"/>
         <FIELD NAME="itemnumber" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The quiz's grade item number, from 1000, or 0 if it has none"/>
         <FIELD NAME="standalone" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 to show the quiz on its own page, with a link to it in the chapter"/>
+        <FIELD NAME="timeopen" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When learners can start the quiz, or 0 for no limit"/>
+        <FIELD NAME="timeclose" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When the quiz closes and attempts in progress are submitted, or 0 for no limit"/>
+        <FIELD NAME="timelimit" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Seconds a graded attempt may last, or 0 for no limit"/>
+        <FIELD NAME="shufflequestions" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 to put the questions in a different order in each attempt"/>
+        <FIELD NAME="shuffleanswers" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 to let questions that can shuffle their choices do so"/>
+        <FIELD NAME="reviewafter" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="63" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt until the quiz closes: review_options flags"/>
+        <FIELD NAME="reviewclosed" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="63" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt after the quiz closes: review_options flags"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
         <KEY NAME="itemid" TYPE="foreign-unique" FIELDS="itemid" REFTABLE="interactivebook_items" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
-    <TABLE NAME="interactivebook_slots" COMMENT="Questions in a quiz, in order. Each slot has a question_references row with questionarea slot">
+    <TABLE NAME="interactivebook_slots" COMMENT="Questions in a quiz, in order. Each slot has a question_references row, or for a random question a question_set_references row, with questionarea slot">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
@@ -106,6 +113,7 @@
         <FIELD NAME="timefinish" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="graded" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 if the attempt was started while the quiz was graded, so it counts towards the grade and the attempt limit"/>
         <FIELD NAME="fraction" TYPE="number" LENGTH="12" NOTNULL="false" SEQUENCE="false" DECIMALS="7" COMMENT="Marks of a submitted graded attempt as a fraction of the marks available, from 0 to 1. Null for practice attempts"/>
+        <FIELD NAME="timedue" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When an attempt in progress is submitted automatically, from the time limit and close date, or 0 for never"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -115,6 +123,7 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="quizid-userid-attempt" UNIQUE="true" FIELDS="quizid, userid, attempt"/>
+        <INDEX NAME="state-timedue" UNIQUE="false" FIELDS="state, timedue"/>
       </INDEXES>
     </TABLE>
   </TABLES>

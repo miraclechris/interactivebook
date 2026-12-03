@@ -210,7 +210,14 @@ final class backup_restore_test extends \advanced_testcase {
         $book = $this->getDataGenerator()->create_module('interactivebook', ['course' => $course->id]);
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_interactivebook');
         $chapter = $generator->create_chapter(['bookid' => $book->id]);
-        $generator->create_quiz_item(['chapterid' => $chapter->id, 'name' => 'Check', 'questionids' => [$sa->id, $tf->id]]);
+        $generator->create_quiz_item([
+            'chapterid' => $chapter->id,
+            'name' => 'Check',
+            'questionids' => [$sa->id, $tf->id],
+            'randomcategoryid' => $category->id,
+            'shufflequestions' => 1,
+            'reviewafter' => \mod_interactivebook\local\review_options::MARKS,
+        ]);
 
         $quizof = function (int $cmid): array {
             global $DB;
@@ -223,6 +230,8 @@ final class backup_restore_test extends \advanced_testcase {
                 [$book->id]
             );
             $quiz = $manager->get_for_item($item->id);
+            $this->assertEquals(1, $quiz->shufflequestions);
+            $this->assertEquals(\mod_interactivebook\local\review_options::MARKS, $quiz->reviewafter);
             return [$quiz->name, array_values($manager->get_slots($quiz->id))];
         };
 
@@ -230,7 +239,10 @@ final class backup_restore_test extends \advanced_testcase {
         $newcm = duplicate_module($course, get_fast_modinfo($course)->get_cm($book->cmid));
         [$name, $slots] = $quizof($newcm->id);
         $this->assertSame('Check', $name);
-        $this->assertSame([(int) $sa->id, (int) $tf->id], array_map(fn($s) => (int) $s->questionid, $slots));
+        $this->assertSame([(int) $sa->id, (int) $tf->id, 0], array_map(fn($s) => (int) $s->questionid, $slots));
+        // The random question picks from the same category.
+        $this->assertTrue($slots[2]->random);
+        $this->assertEquals([$category->id], $slots[2]->filter['category']['values']);
 
         // Course restore: the questions come from the restored bank.
         $bc = new \backup_controller(
@@ -263,10 +275,13 @@ final class backup_restore_test extends \advanced_testcase {
         foreach ($modinfo->get_instances_of('interactivebook') as $cm) {
             [$name, $slots] = $quizof($cm->id);
             $this->assertSame('Check', $name);
-            $this->assertSame(['SA', 'TF'], array_map(fn($s) => $s->name, $slots));
-            foreach ($slots as $slot) {
+            $this->assertSame(['SA', 'TF', null], array_map(fn($s) => $s->name, $slots));
+            foreach (array_slice($slots, 0, 2) as $slot) {
                 $this->assertEquals($newbankcontext->id, $slot->contextid);
             }
+            // The random question picks from the restored bank's copy of the category.
+            $newcategoryid = $slots[2]->filter['category']['values'][0];
+            $this->assertEquals($newbankcontext->id, $DB->get_field('question_categories', 'contextid', ['id' => $newcategoryid]));
         }
     }
 

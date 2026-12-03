@@ -60,6 +60,9 @@ class attempts {
     /** @var string[] The question behaviours a quiz can use. */
     public const BEHAVIOURS = ['interactive', 'deferredfeedback'];
 
+    /** @var int Seconds after an attempt is due during which answers sent are still accepted, for slow connections. */
+    public const GRACE_PERIOD = 60;
+
     /** @var stdClass The interactivebook record. */
     protected stdClass $book;
 
@@ -94,7 +97,80 @@ class attempts {
             0,
             1
         );
-        return $records ? reset($records) : null;
+        $attempt = $records ? reset($records) : null;
+        if ($attempt && self::is_overdue($attempt, time())) {
+            // Time ran out while the learner was away, so the attempt is submitted as it was.
+            $this->finish($attempt, (int) $attempt->timedue);
+            return null;
+        }
+        return $attempt;
+    }
+
+    /**
+     * Tells whether a quiz is open for learners to start attempts.
+     *
+     * @param stdClass $quiz The quiz record.
+     * @param int $now The time.
+     * @return string|null Null if it is open, or the reason it is not: 'notopen' or 'closed'.
+     */
+    public static function get_closed_reason(stdClass $quiz, int $now): ?string {
+        if (!empty($quiz->timeopen) && $now < $quiz->timeopen) {
+            return 'notopen';
+        }
+        if (!empty($quiz->timeclose) && $now >= $quiz->timeclose) {
+            return 'closed';
+        }
+        return null;
+    }
+
+    /**
+     * Works out when an attempt must be submitted by: when its time limit runs out or the quiz closes, whichever is first.
+     *
+     * The time limit applies to graded attempts only. Practice attempts can always be started again.
+     *
+     * @param stdClass $quiz The quiz record.
+     * @param int $timestart When the attempt started.
+     * @param bool $graded Whether the attempt is graded.
+     * @return int The time, or 0 if the attempt has no deadline.
+     */
+    public static function get_time_due(stdClass $quiz, int $timestart, bool $graded): int {
+        $due = [];
+        if ($graded && !empty($quiz->timelimit)) {
+            $due[] = $timestart + (int) $quiz->timelimit;
+        }
+        if (!empty($quiz->timeclose)) {
+            $due[] = (int) $quiz->timeclose;
+        }
+        return $due ? min($due) : 0;
+    }
+
+    /**
+     * Tells whether an attempt in progress is past its deadline, allowing for the grace period.
+     *
+     * @param stdClass $attempt The attempt.
+     * @param int $now The time.
+     * @return bool
+     */
+    public static function is_overdue(stdClass $attempt, int $now): bool {
+        return $attempt->state === self::IN_PROGRESS && !empty($attempt->timedue) &&
+            $now > (int) $attempt->timedue + self::GRACE_PERIOD;
+    }
+
+    /**
+     * Recalculates when the attempts in progress at a quiz are due, after its close date or time limit changes.
+     *
+     * @param stdClass $quiz The quiz record.
+     * @return void
+     */
+    public function update_time_due(stdClass $quiz): void {
+        global $DB;
+        $attempts = $DB->get_records(self::TABLE, ['quizid' => $quiz->id, 'state' => self::IN_PROGRESS]);
+        foreach ($attempts as $attempt) {
+            $due = self::get_time_due($quiz, (int) $attempt->timestart, !empty($attempt->graded));
+            if ($due != $attempt->timedue) {
+                $DB->set_field(self::TABLE, 'timedue', $due, ['id' => $attempt->id]);
+            }
+        }
     }
 
     /**
@@ -167,7 +243,11 @@ class attempts {
      *
      * At a practice quiz, any attempt in progress is abandoned. At a graded quiz, an attempt in
      * progress is returned instead, since it must be submitted to count, and no attempt starts
-     * once the learner has used all they are allowed.
+     * once the learner has used all they are allowed. No attempt starts before the quiz opens or
+     * after it closes.
+     *
+     * An attempt is due when its time limit runs out or the quiz closes, whichever is first. Once
+     * it is due, it is submitted with the answers saved by then.
      *
      * The attempt uses the latest version of each question in the quiz. Questions that have
      * been deleted from their bank are left out.
@@ -181,7 +261,7 @@ class attempts {
 
         $quizzes = new quizzes($this->book, $this->context);
         $quiz = $quizzes->get($quizid);
-        $slots = array_filter($quizzes->get_slots($quizid), fn($slot) => !empty($slot->questionid));
+        $slots = array_filter($quizzes->get_slots($quizid), [quizzes::class, 'is_usable']);
         if (!$slots) {
             return null;
         }
@@ -199,14 +279,18 @@ class attempts {
         if (!$this->has_attempts_left($quiz, $userid)) {
             throw new \moodle_exception('noattemptsleft', 'mod_interactivebook');
         }
+        $now = time();
+        $closed = self::get_closed_reason($quiz, $now);
+        if ($closed) {
+            throw new \moodle_exception($closed === 'notopen' ? 'quiznotopen' : 'quizclosed', 'mod_interactivebook');
+        }
 
         $behaviour = in_array($quiz->behaviour ?? '', self::BEHAVIOURS) ? $quiz->behaviour : self::PRACTICE_BEHAVIOUR;
         $quba = question_engine::make_questions_usage_by_activity('mod_interactivebook', $this->context);
         $quba->set_preferred_behaviour($behaviour);
-        foreach ($slots as $slot) {
-            $quba->add_question(\question_bank::load_question($slot->questionid), (float) $slot->maxmark);
+        foreach ($this->pick_questions($quiz, $slots) as [$question, $maxmark]) {
+            $quba->add_question($question, $maxmark);
         }
-        $now = time();
         $quba->start_all_questions(null, $now, $userid);
         question_engine::save_questions_usage_by_activity($quba);
 
@@ -222,11 +306,51 @@ class attempts {
             'timefinish' => 0,
             'graded' => $quiz->graded ? 1 : 0,
             'fraction' => null,
+            'timedue' => self::get_time_due($quiz, $now, !empty($quiz->graded)),
         ];
         $attempt->id = $DB->insert_record(self::TABLE, $attempt);
 
         $transaction->allow_commit();
         return $attempt;
+    }
+
+    /**
+     * Loads the questions for a new attempt, picking a question for each random slot.
+     *
+     * Random questions are picked from those not already in the quiz, favouring the ones the
+     * quiz's earlier attempts used least, as the core Quiz does.
+     *
+     * @param stdClass $quiz The quiz record.
+     * @param stdClass[] $slots The usable slots, in order.
+     * @return array [question_definition, maxmark] pairs, in the order to ask them.
+     */
+    protected function pick_questions(stdClass $quiz, array $slots): array {
+        $shuffleanswers = !empty($quiz->shuffleanswers);
+        $used = [];
+        foreach ($slots as $slot) {
+            if (!empty($slot->questionid)) {
+                $used[$slot->questionid] = 1;
+            }
+        }
+        $qubaids = new \qubaid_join('{' . self::TABLE . '} a', 'a.uniqueid', 'a.quizid = :ibquizid', ['ibquizid' => $quiz->id]);
+        $loader = new \core_question\local\bank\random_question_loader($qubaids, $used);
+
+        $questions = [];
+        foreach ($slots as $slot) {
+            if (!empty($slot->random)) {
+                $questionid = $loader->get_next_filtered_question_id($slot->filter);
+                if ($questionid === null) {
+                    throw new \moodle_exception('notenoughrandom', 'mod_interactivebook');
+                }
+            } else {
+                $questionid = (int) $slot->questionid;
+            }
+            $questions[] = [\question_bank::load_question($questionid, $shuffleanswers), (float) $slot->maxmark];
+        }
+        if (!empty($quiz->shufflequestions)) {
+            shuffle($questions);
+        }
+        return $questions;
     }
 
     /**
@@ -345,6 +469,11 @@ class attempts {
             throw new \moodle_exception('attemptfinished', 'mod_interactivebook');
         }
         $timestamp = $timestamp ?? time();
+        if (self::is_overdue($attempt, $timestamp)) {
+            // Answers sent after the deadline are not saved: the attempt is submitted as it was when time ran out.
+            $this->finish($attempt, (int) $attempt->timedue);
+            throw new \moodle_exception('attemptoverdue', 'mod_interactivebook');
+        }
 
         $transaction = $DB->start_delegated_transaction();
         $quba = $this->load_usage($attempt);
@@ -488,26 +617,30 @@ class attempts {
     /**
      * Tells whether the questions in an attempt are still the quiz's current questions.
      *
-     * An attempt keeps the questions it started with. If the teacher has since added, removed,
-     * reordered or edited questions, the learner is offered a fresh start.
+     * An attempt keeps the questions it started with. If the teacher has since added, removed or
+     * edited questions, the learner is offered a fresh start.
      *
      * @param stdClass $attempt The attempt.
      * @param question_usage_by_activity $quba The attempt's question usage.
-     * @return bool True if the attempt has the same questions, in the same order.
+     * @return bool True if the attempt has as many questions, including the quiz's current fixed questions.
      */
     public function is_up_to_date(stdClass $attempt, question_usage_by_activity $quba): bool {
         $quizzes = new quizzes($this->book, $this->context);
-        $current = [];
-        foreach ($quizzes->get_slots($attempt->quizid) as $slot) {
-            if (!empty($slot->questionid)) {
-                $current[] = (int) $slot->questionid;
-            }
+        $slots = array_filter($quizzes->get_slots($attempt->quizid), [quizzes::class, 'is_usable']);
+        if (count($slots) !== count($quba->get_slots())) {
+            return false;
         }
         $used = [];
         foreach ($quba->get_slots() as $slot) {
-            $used[] = (int) $quba->get_question($slot, false)->id;
+            $used[(int) $quba->get_question($slot, false)->id] = true;
         }
-        return $current === $used;
+        // Questions may be shuffled and random ones change each time, so only the fixed ones are checked.
+        foreach ($slots as $slot) {
+            if (!empty($slot->questionid) && !isset($used[(int) $slot->questionid])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

@@ -48,6 +48,7 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
         );
         $paths[] = $slot;
         $this->add_question_references($slot, $paths);
+        $this->add_question_set_references($slot, $paths);
 
         if ($this->get_setting_value('userinfo')) {
             $attempt = new restore_path_element(
@@ -124,6 +125,9 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
         $data = (object) $data;
         $oldid = $data->id;
         $data->itemid = $this->get_new_parentid('interactivebook_item');
+        // Dates move with the course start date when a course is restored as a new one.
+        $data->timeopen = $this->apply_date_offset($data->timeopen ?? 0);
+        $data->timeclose = $this->apply_date_offset($data->timeclose ?? 0);
 
         $newid = $DB->insert_record('interactivebook_quizzes', $data);
         $this->set_mapping('interactivebook_quiz', $oldid, $newid);
@@ -167,6 +171,49 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
     }
 
     /**
+     * Inserts a random slot's question set reference, pointing at the restored bank if it was in the backup.
+     *
+     * Core's version assumes the parent is a core Quiz slot, so this one names the book's slot.
+     * Otherwise it does the same: it maps the bank's context and lets each question bank filter
+     * map its part of the filter condition, such as the category.
+     *
+     * @param array $data The data from the backup file.
+     * @return void
+     */
+    public function process_question_set_reference($data) {
+        global $DB;
+
+        $data = (object) $data;
+        $data->usingcontextid = $this->get_mappingid('context', $data->usingcontextid);
+        $data->itemid = $this->get_new_parentid('interactivebook_slot');
+
+        $originalbankinbackup = (bool) restore_dbops::get_backup_ids_record(
+            $this->get_restoreid(),
+            'questionbank',
+            $data->questionscontextid
+        );
+        if ($context = $this->get_mappingid('context', $data->questionscontextid)) {
+            $data->questionscontextid = $context;
+        }
+
+        $filtercondition = json_decode($data->filtercondition, true) ?: [];
+        if (!isset($filtercondition['filter'])) {
+            $filtercondition = \core_question\question_reference_manager::convert_legacy_set_reference_filter_condition(
+                $filtercondition,
+                false
+            );
+        }
+        foreach (\core\component::get_plugin_list_with_class('qbank', 'plugin_feature') as $featureclass) {
+            foreach ((new $featureclass())->get_question_filters() as $filter) {
+                $filtercondition = $filter->restore_filtercondition($filtercondition, $data, $this, $originalbankinbackup);
+            }
+        }
+        $data->filtercondition = json_encode($filtercondition);
+
+        $DB->insert_record('question_set_references', $data);
+    }
+
+    /**
      * Reads one learner's quiz attempt. Attempts of users not in the restore are skipped.
      *
      * @param array $data The data from the backup file.
@@ -176,6 +223,7 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
         $data = (object) $data;
         $data->quizid = $this->get_new_parentid('interactivebook_quiz');
         $data->userid = $this->get_mappingid('user', $data->userid, 0);
+        $data->timedue = $this->apply_date_offset($data->timedue ?? 0);
         // The attempt is saved in inform_new_usage_id(), once its question usage is restored.
         $this->currentattempt = $data->userid ? $data : null;
     }
