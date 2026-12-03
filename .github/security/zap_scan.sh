@@ -12,6 +12,15 @@ chmod -R 777 "$work"
 
 cookie=$(cd "$here" && node zap_login.js http://localhost:8080 "$2" "$3") || exit 1
 
+# Check the session works before scanning, so a broken login cannot pass as a clean scan.
+start="http://localhost:8080/mod/interactivebook/view.php?id=$ZAP_CMID"
+code=$(curl -s -o "$work/start.html" -w '%{http_code}' -H "Cookie: $cookie" "$start")
+if [ "$code" != "200" ]; then
+    echo "The book page returned HTTP $code as $role, so the scan would not be logged in."
+    sed -e 's/<[^>]*>/ /g' "$work/start.html" | tr -s ' \n' | grep -i -m5 'error\|exception\|debug\|login' || head -c 2000 "$work/start.html"
+    exit 1
+fi
+
 docker run --rm --network host -v "$work:/zap/wrk:rw" \
     -e ZAP_TARGET=http://localhost:8080 -e ZAP_ROLE="$role" \
     -e ZAP_COURSE -e ZAP_CMID -e ZAP_CHAPTER -e ZAP_QUIZITEM -e ZAP_GRADEDITEM \
