@@ -38,6 +38,7 @@ use mod_interactivebook\question\bank\picker_view;
 $itemid = required_param('itemid', PARAM_INT);       // The quiz item.
 $bankcmid = optional_param('bankcmid', 0, PARAM_INT); // The bank to pick from.
 $add = optional_param('add', 0, PARAM_INT);           // A question to add.
+$addnew = optional_param('addnewquestion', 0, PARAM_INT); // A question just created from this page, to add.
 $action = optional_param('action', '', PARAM_ALPHA);  // One of moveup, movedown or remove.
 $slotid = optional_param('slotid', 0, PARAM_INT);     // The slot the action applies to.
 
@@ -80,9 +81,9 @@ $PAGE->activityheader->disable();
 
 // Changes to the question list.
 $added = 0;
-if ($add) {
+if ($add || $addnew) {
     require_sesskey();
-    $added = $manager->add_question($quiz->id, $add) ? 1 : 0;
+    $added = $manager->add_question($quiz->id, $add ?: $addnew) ? 1 : 0;
     if (!$added) {
         redirect(
             $pageurl,
@@ -170,6 +171,17 @@ echo $OUTPUT->render($select);
 
 if ($canpick) {
     $category = question_get_default_category($bankcontext->id, true);
+
+    // Core's "Create a new question" button. Once saved, the question form returns here with
+    // the new question's id in addnewquestion, and it is added to the quiz.
+    if (\core\plugininfo\qbank::is_plugin_enabled('qbank_editquestion') && has_capability('moodle/question:add', $bankcontext)) {
+        echo $OUTPUT->render(new \qbank_editquestion\output\add_new_question($category->id, [
+            'cmid' => $bankcm->id,
+            'returnurl' => $pageurl->out_as_local_url(false),
+            'appendqnumstring' => 'addnewquestion',
+        ], true));
+    }
+
     // The same page variables core's question_build_edit_resources() sets up. The list always
     // opens on the bank's default category; the filters change it without reloading the page.
     $pagevars = [
