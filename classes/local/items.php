@@ -517,6 +517,8 @@ class items {
         }
         return $OUTPUT->render_from_template('mod_interactivebook/quiz_summary', [
             'name' => format_string($quiz->name, true, ['context' => $this->context, 'escape' => false]),
+            'typelabel' => get_string($quiz->graded ? 'gradedquiz' : 'practicequiz', 'mod_interactivebook'),
+            'grading' => $quiz->graded ? quizzes::describe_grading($quiz) : '',
             'questions' => $questions,
             'hasquestions' => !empty($questions),
             'questionsurl' => (new \moodle_url('/mod/interactivebook/questions.php', [

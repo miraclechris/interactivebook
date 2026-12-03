@@ -30,8 +30,13 @@ require_once($CFG->libdir . '/questionlib.php');
  *
  * Each attempt is a row in interactivebook_attempts with its own question usage, which holds
  * the questions as they were when the attempt started and every answer given. A learner has at
- * most one attempt in progress per quiz. Practice quizzes use the interactive behaviour, so each
- * question has a Check button that marks it straight away.
+ * most one attempt in progress per quiz. Each quiz has its own question behaviour: interactive,
+ * where each question has a Check button that marks it straight away, or deferred feedback, where
+ * nothing is marked until the learner submits.
+ *
+ * A practice attempt can be abandoned at any time by starting again. A graded attempt stays in
+ * progress until the learner submits it, which records its result as a fraction of the marks and
+ * updates their grade. Graded quizzes can limit the number of attempts.
  *
  * Callers are responsible for capability and sesskey checks.
  *
@@ -49,8 +54,11 @@ class attempts {
     /** @var string An attempt the learner has started again from, or that was closed. */
     public const FINISHED = 'finished';
 
-    /** @var string The question behaviour of practice quizzes. */
+    /** @var string The default question behaviour of new quizzes. */
     public const PRACTICE_BEHAVIOUR = 'interactive';
+
+    /** @var string[] The question behaviours a quiz can use. */
+    public const BEHAVIOURS = ['interactive', 'deferredfeedback'];
 
     /** @var stdClass The interactivebook record. */
     protected stdClass $book;
@@ -90,6 +98,57 @@ class attempts {
     }
 
     /**
+     * Returns a user's most recent submitted or abandoned attempt at a quiz, of one kind.
+     *
+     * @param int $quizid The quiz id.
+     * @param int $userid The user id.
+     * @param bool $graded True for graded attempts, false for practice ones.
+     * @return stdClass|null The attempt, or null if the user has none.
+     */
+    public function get_last_finished(int $quizid, int $userid, bool $graded): ?stdClass {
+        global $DB;
+        $records = $DB->get_records(
+            self::TABLE,
+            ['quizid' => $quizid, 'userid' => $userid, 'state' => self::FINISHED, 'graded' => (int) $graded],
+            'attempt DESC',
+            '*',
+            0,
+            1
+        );
+        return $records ? reset($records) : null;
+    }
+
+    /**
+     * Counts a user's graded attempts at a quiz, including one in progress.
+     *
+     * Attempts made while the quiz was a practice quiz do not count.
+     *
+     * @param int $quizid The quiz id.
+     * @param int $userid The user id.
+     * @return int
+     */
+    public function count_graded(int $quizid, int $userid): int {
+        global $DB;
+        return $DB->count_records(self::TABLE, ['quizid' => $quizid, 'userid' => $userid, 'graded' => 1]);
+    }
+
+    /**
+     * Tells whether a user may start another attempt at a quiz.
+     *
+     * Practice quizzes have no limit. A graded quiz may limit the number of attempts.
+     *
+     * @param stdClass $quiz The quiz record.
+     * @param int $userid The user id.
+     * @return bool
+     */
+    public function has_attempts_left(stdClass $quiz, int $userid): bool {
+        if (!$quiz->graded || empty($quiz->maxattempts)) {
+            return true;
+        }
+        return $this->count_graded($quiz->id, $userid) < (int) $quiz->maxattempts;
+    }
+
+    /**
      * Returns an attempt by id, checking it belongs to a quiz in this book.
      *
      * @param int $attemptid The attempt id.
@@ -104,7 +163,11 @@ class attempts {
     }
 
     /**
-     * Starts a new attempt for a user, finishing any attempt they have in progress.
+     * Starts a new attempt for a user.
+     *
+     * At a practice quiz, any attempt in progress is abandoned. At a graded quiz, an attempt in
+     * progress is returned instead, since it must be submitted to count, and no attempt starts
+     * once the learner has used all they are allowed.
      *
      * The attempt uses the latest version of each question in the quiz. Questions that have
      * been deleted from their bank are left out.
@@ -117,7 +180,7 @@ class attempts {
         global $DB;
 
         $quizzes = new quizzes($this->book, $this->context);
-        $quizzes->get($quizid);
+        $quiz = $quizzes->get($quizid);
         $slots = array_filter($quizzes->get_slots($quizid), fn($slot) => !empty($slot->questionid));
         if (!$slots) {
             return null;
@@ -126,12 +189,20 @@ class attempts {
         $transaction = $DB->start_delegated_transaction();
 
         $current = $this->get_current($quizid, $userid);
+        if ($current && $quiz->graded) {
+            $transaction->allow_commit();
+            return $current;
+        }
         if ($current) {
             $this->finish($current);
         }
+        if (!$this->has_attempts_left($quiz, $userid)) {
+            throw new \moodle_exception('noattemptsleft', 'mod_interactivebook');
+        }
 
+        $behaviour = in_array($quiz->behaviour ?? '', self::BEHAVIOURS) ? $quiz->behaviour : self::PRACTICE_BEHAVIOUR;
         $quba = question_engine::make_questions_usage_by_activity('mod_interactivebook', $this->context);
-        $quba->set_preferred_behaviour(self::PRACTICE_BEHAVIOUR);
+        $quba->set_preferred_behaviour($behaviour);
         foreach ($slots as $slot) {
             $quba->add_question(\question_bank::load_question($slot->questionid), (float) $slot->maxmark);
         }
@@ -149,6 +220,8 @@ class attempts {
             'timestart' => $now,
             'timemodified' => $now,
             'timefinish' => 0,
+            'graded' => $quiz->graded ? 1 : 0,
+            'fraction' => null,
         ];
         $attempt->id = $DB->insert_record(self::TABLE, $attempt);
 
@@ -157,16 +230,19 @@ class attempts {
     }
 
     /**
-     * Returns how questions in a practice attempt are shown.
+     * Returns how questions in an attempt are shown.
      *
-     * Feedback, the right answer and the mark appear once the learner checks a question. The
-     * behaviour decides when; these options only allow them.
+     * Feedback, the right answer and the mark appear once a question is marked: when the
+     * learner checks it, or when they submit the attempt. The behaviour decides when; these
+     * options only allow them.
      *
+     * @param bool $readonly True to review a finished attempt, false while answering.
      * @return \question_display_options
      */
-    public function get_display_options(): \question_display_options {
+    public function get_display_options(bool $readonly = false): \question_display_options {
         $options = new \question_display_options();
         $options->context = $this->context;
+        $options->readonly = $readonly;
         $options->marks = \question_display_options::MARK_AND_MAX;
         $options->markdp = 2;
         $options->correctness = \question_display_options::VISIBLE;
@@ -232,18 +308,41 @@ class attempts {
     }
 
     /**
-     * Closes an attempt, marking any questions the learner has not checked.
+     * Saves the learner's last answers and submits the attempt.
      *
-     * @param stdClass $attempt The attempt.
+     * @param stdClass $attempt The attempt. It must be in progress.
+     * @param array|null $postdata The submitted data, or null to read it from the request.
+     * @param int|null $timestamp When the attempt was submitted, or null for now.
      * @return void
      */
-    public function finish(stdClass $attempt): void {
+    public function submit(stdClass $attempt, ?array $postdata = null, ?int $timestamp = null): void {
+        global $DB;
+
+        $transaction = $DB->start_delegated_transaction();
+        $this->process($attempt, $postdata, $timestamp);
+        $this->finish($attempt, $timestamp);
+        $transaction->allow_commit();
+    }
+
+    /**
+     * Closes an attempt, marking any questions the learner has not checked.
+     *
+     * A graded attempt's result is stored and the learner's grade updated.
+     *
+     * @param stdClass $attempt The attempt. Its state, times and fraction are updated.
+     * @param int|null $timestamp When the attempt was closed, or null for now.
+     * @return void
+     */
+    public function finish(stdClass $attempt, ?int $timestamp = null): void {
         global $DB;
 
         if ($attempt->state !== self::IN_PROGRESS) {
             return;
         }
-        $now = time();
+        $now = $timestamp ?? time();
+        $quiz = (new quizzes($this->book, $this->context))->get($attempt->quizid);
+
+        $transaction = $DB->start_delegated_transaction();
         $quba = $this->load_usage($attempt);
         $quba->finish_all_questions($now);
         question_engine::save_questions_usage_by_activity($quba);
@@ -251,7 +350,33 @@ class attempts {
         $attempt->state = self::FINISHED;
         $attempt->timefinish = $now;
         $attempt->timemodified = $now;
+        $attempt->fraction = null;
+        if (!empty($attempt->graded)) {
+            $max = 0.0;
+            foreach ($quba->get_slots() as $slot) {
+                $max += (float) $quba->get_question_max_mark($slot);
+            }
+            $attempt->fraction = $max > 0 ? (float) $quba->get_total_mark() / $max : 0.0;
+        }
         $DB->update_record(self::TABLE, $attempt);
+
+        if (!empty($attempt->graded)) {
+            (new grading($this->book, $this->context))->update_user($quiz, (int) $attempt->userid);
+        }
+        $transaction->allow_commit();
+    }
+
+    /**
+     * Closes every attempt in progress at a quiz, for example when it changes between practice and graded.
+     *
+     * @param int $quizid The quiz id.
+     * @return void
+     */
+    public function finish_all(int $quizid): void {
+        global $DB;
+        foreach ($DB->get_records(self::TABLE, ['quizid' => $quizid, 'state' => self::IN_PROGRESS]) as $attempt) {
+            $this->finish($attempt);
+        }
     }
 
     /**

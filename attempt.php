@@ -15,10 +15,11 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Handles the forms of a practice quiz in a chapter, then returns to the chapter.
+ * Handles the forms of a quiz in a chapter, then returns to the chapter.
  *
  * Actions: start or restart a quiz (itemid), or save the answers in an attempt (attemptid),
- * for example when the learner presses a question's Check button.
+ * for example when the learner presses a question's Check button. Saving with the finish
+ * button pressed also submits the attempt.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -78,6 +79,10 @@ if ($action === 'process') {
         // An old form, for example from another tab after starting again.
         redirect($returnurl, get_string('attemptfinished', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
     }
+    if (optional_param('finish', '', PARAM_RAW) !== '') {
+        $attempts->submit($attempt);
+        redirect($returnurl);
+    }
     $attempts->process($attempt);
 
     // Return to the question that was checked, if there was one.
@@ -89,6 +94,9 @@ if ($action === 'process') {
         }
     }
 } else {
+    if (!$attempts->has_attempts_left($quiz, $USER->id) && !$attempts->get_current($quiz->id, $USER->id)) {
+        redirect($returnurl, get_string('noattemptsleft', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
+    }
     if (!$attempts->start($quiz->id, $USER->id)) {
         redirect($returnurl, get_string('noquestionsyet', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
     }

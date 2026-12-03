@@ -153,7 +153,8 @@ class mod_interactivebook_generator extends testing_module_generator {
     /**
      * Adds a quiz to the end of a chapter, optionally with questions.
      *
-     * @param array|stdClass $record Needs chapterid. Optional: name, questionids (in order).
+     * @param array|stdClass $record Needs chapterid. Optional: name, questionids (in order), and the
+     *     grading settings graded, behaviour, grade, maxattempts and grademethod.
      * @return stdClass The item record.
      */
     public function create_quiz_item($record): stdClass {
@@ -168,7 +169,13 @@ class mod_interactivebook_generator extends testing_module_generator {
         $cm = get_coursemodule_from_instance('interactivebook', $book->id, $book->course, false, MUST_EXIST);
         $manager = new \mod_interactivebook\local\quizzes($book, context_module::instance($cm->id));
 
-        $item = $manager->save($chapter->id, (object) ['name' => $record->name ?? 'Quiz']);
+        $settings = (object) ['name' => $record->name ?? 'Quiz'];
+        foreach (['graded', 'behaviour', 'grade', 'maxattempts', 'grademethod'] as $field) {
+            if (isset($record->$field)) {
+                $settings->$field = $record->$field;
+            }
+        }
+        $item = $manager->save($chapter->id, $settings);
         $quiz = $manager->get_for_item($item->id);
         foreach ($record->questionids ?? [] as $questionid) {
             $manager->add_question($quiz->id, $questionid);

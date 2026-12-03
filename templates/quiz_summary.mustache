@@ -21,12 +21,16 @@
 
     Context variables required for this template:
     * name - Quiz name.
+    * typelabel - Practice quiz or Graded quiz.
+    * grading - How a graded quiz is graded, or empty.
     * hasquestions, questions - number, name, missing.
     * questionsurl - URL of the questions page.
 
     Example context (json):
     {
         "name": "Check your understanding",
+        "typelabel": "Graded quiz",
+        "grading": "Maximum grade: 10. Attempts allowed: Unlimited. Grading method: Highest grade.",
         "hasquestions": true,
         "questions": [{"number": 1, "name": "Cell parts", "missing": false}],
         "questionsurl": "#"
@@ -34,8 +38,11 @@
 }}
 <div class="card mod_interactivebook-quiz mb-3">
     <div class="card-body">
-        <div class="text-muted small">{{#str}} quiz, mod_interactivebook {{/str}}</div>
+        <div class="text-muted small">{{typelabel}}</div>
         <h4 class="h5">{{name}}</h4>
+        {{#grading}}
+        <p class="small">{{grading}}</p>
+        {{/grading}}
         {{#hasquestions}}
         <ol class="mb-2">
             {{#questions}}<li>{{#missing}}<span class="text-danger">{{name}}</span>{{/missing}}{{^missing}}{{name}}{{/missing}}</li>{{/questions}}

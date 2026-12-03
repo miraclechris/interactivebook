@@ -78,7 +78,14 @@ if ($type === items::TYPE_H5P) {
     $heading = get_string($item ? 'edith5p' : 'addh5p', 'mod_interactivebook');
 } else if ($type === items::TYPE_QUIZ) {
     $form = new quiz_item_form($PAGE->url);
-    $data = $item ? (object) ['name' => (new quizzes($book, $context))->get_for_item($item->id)->name] : new stdClass();
+    $data = new stdClass();
+    if ($item) {
+        $quiz = (new quizzes($book, $context))->get_for_item($item->id);
+        foreach (['name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod'] as $field) {
+            $data->$field = $quiz->$field;
+        }
+        $data->grade = (float) $data->grade;
+    }
     $data->id = $id;
     $data->chapterid = $chapter->id;
     $heading = get_string($item ? 'editquiz' : 'addquiz', 'mod_interactivebook');
