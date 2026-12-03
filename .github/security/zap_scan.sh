@@ -35,6 +35,9 @@ if grep -q 'spider error accessing URL' "$work/zap-$role.log"; then
     status=1
 fi
 
+# Also print the alert list to the log, where it can be read without downloading the artifact.
+cat "$work/report/zap-report-$role.md" 2>/dev/null
+
 {
     echo "## ZAP scan as $role"
     cat "$work/report/zap-report-$role.md" 2>/dev/null || echo "No report was written."
