@@ -84,6 +84,7 @@ if ($type === items::TYPE_H5P) {
         'context' => $context,
         'feedbackcount' => count($feedback) + 1,
         'behaviour' => $quiz ? (string) $quiz->behaviour : '',
+        'sebmode' => $quiz ? (int) $quiz->sebmode : 0,
     ]);
     $data = new stdClass();
     if ($item) {
@@ -102,6 +103,17 @@ if ($type === items::TYPE_H5P) {
             $data->$field = $value;
         }
     }
+    // The Safe Exam Browser configuration file, in a draft area for the file manager.
+    $draftitemid = file_get_submitted_draft_itemid('sebconfigfile');
+    file_prepare_draft_area(
+        $draftitemid,
+        $context->id,
+        'mod_interactivebook',
+        \mod_interactivebook\local\seb::FILEAREA,
+        $quiz ? (int) $quiz->id : null,
+        \mod_interactivebook\local\seb::file_options()
+    );
+    $data->sebconfigfile = $draftitemid;
     $data->id = $id;
     $data->chapterid = $chapter->id;
     $heading = get_string($item ? 'editquiz' : 'addquiz', 'mod_interactivebook');

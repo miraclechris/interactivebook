@@ -337,5 +337,23 @@ function xmldb_interactivebook_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121900, 'interactivebook');
     }
 
+    if ($oldversion < 2026122000) {
+        // Safe Exam Browser for graded quizzes on their own page.
+        $table = new xmldb_table('interactivebook_quizzes');
+        $fields = [
+            new xmldb_field('sebmode', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0', 'password'),
+            new xmldb_field('sebconfigkey', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL, null, '', 'sebmode'),
+            new xmldb_field('sebbrowserkeys', XMLDB_TYPE_TEXT, null, null, null, null, null, 'sebconfigkey'),
+            new xmldb_field('sebdownloadlink', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'sebbrowserkeys'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026122000, 'interactivebook');
+    }
+
     return true;
 }

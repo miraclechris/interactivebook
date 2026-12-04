@@ -150,9 +150,14 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
 
         // A backup from before version 0.17.0 has no password.
         $data->password = (string) ($data->password ?? '');
+        // Nor Safe Exam Browser, from before 0.18.0.
+        $data->sebmode = (int) ($data->sebmode ?? 0);
+        $data->sebconfigkey = (string) ($data->sebconfigkey ?? '');
+        $data->sebdownloadlink = (int) ($data->sebdownloadlink ?? 1);
 
         $newid = $DB->insert_record('interactivebook_quizzes', $data);
-        $this->set_mapping('interactivebook_quiz', $oldid, $newid);
+        // True: the quiz's Safe Exam Browser configuration file is restored in after_execute().
+        $this->set_mapping('interactivebook_quiz', $oldid, $newid, true);
     }
 
     /**
@@ -325,5 +330,6 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
     protected function after_execute() {
         $this->add_related_files('mod_interactivebook', 'intro', null);
         $this->add_related_files('mod_interactivebook', 'item', 'interactivebook_item');
+        $this->add_related_files('mod_interactivebook', 'sebconfigfile', 'interactivebook_quiz');
     }
 }

@@ -154,7 +154,8 @@ class mod_interactivebook_generator extends testing_module_generator {
      * Adds a quiz to the end of a chapter, optionally with questions.
      *
      * @param array|stdClass $record Needs chapterid. Optional: name, questionids (in order), and the
-     *     grading settings graded, behaviour, grade, maxattempts, grademethod and standalone.
+     *     grading settings graded, behaviour, grade, maxattempts, grademethod and standalone, and sebconfigxml,
+     *     the contents of a Safe Exam Browser configuration file.
      * @return stdClass The item record.
      */
     public function create_quiz_item($record): stdClass {
@@ -175,7 +176,7 @@ class mod_interactivebook_generator extends testing_module_generator {
                 $settings->$field = $record->$field;
             }
         }
-        foreach (['gradepass', 'feedback'] as $field) {
+        foreach (['gradepass', 'feedback', 'sebconfigxml'] as $field) {
             if (isset($record->$field)) {
                 $settings->$field = $record->$field;
             }

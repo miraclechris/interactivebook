@@ -116,6 +116,9 @@ class practice_quiz implements renderable, templatable {
             $data['gradeinfo'] = $this->get_grade_info($manager);
         }
         $data['timing'] = quizzes::describe_timing($quiz);
+        if (\mod_interactivebook\local\seb::is_required($quiz)) {
+            $data['timing'][] = get_string('sebrequiredinfo', 'mod_interactivebook');
+        }
         $data['hastiming'] = !empty($data['timing']);
         if ($this->openurl) {
             $data['open'] = ['url' => $this->openurl->out(false)];
