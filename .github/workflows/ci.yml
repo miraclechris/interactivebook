@@ -1,9 +1,8 @@
 name: Moodle Plugin CI
 
+# Manual runs only (Actions tab > Run workflow), to save GitHub Actions minutes.
+# Tests and scans are run before each pull request instead.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 jobs:
