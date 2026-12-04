@@ -119,7 +119,6 @@ class override_form extends \moodleform {
             $mform->addElement('passwordunmask', 'password', get_string('quizpassword', 'mod_interactivebook'));
             $mform->setType('password', PARAM_RAW);
             $mform->addHelpButton('password', 'overridepassword', 'mod_interactivebook');
-            $mform->setDefault('password', (string) ($quiz->password ?? ''));
             $mform->hideIf('password', 'override_password');
         }
 

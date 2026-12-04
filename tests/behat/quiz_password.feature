@@ -89,7 +89,7 @@ Feature: Password for graded quizzes
     And I set the following fields to these values:
       | Learner           | Sam Student |
       | override_password | 1           |
-      | Require password  | newt        |
+    And I set the field "id_password" to "newt"
     And I press "Save"
     And I should see "Own password" in the "Sam Student" "table_row"
     And I log out

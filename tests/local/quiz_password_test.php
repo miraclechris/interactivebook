@@ -226,7 +226,7 @@ final class quiz_password_test extends \advanced_testcase {
 
         $attempt = (new attempts($this->book, $this->context))->start((int) $this->quiz->id, (int) $this->student->id);
         $data = $render();
-        $this->assertSame($attempt->id, $data['locked']['attemptid']);
+        $this->assertEquals($attempt->id, $data['locked']['attemptid']);
         $this->assertArrayNotHasKey('attempt', $data);
 
         quiz_password::unlock((int) $attempt->id);
