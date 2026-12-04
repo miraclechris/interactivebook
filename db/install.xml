@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/interactivebook/db" VERSION="20261204" COMMENT="XMLDB file for the Interactive book activity"
+<XMLDB PATH="mod/interactivebook/db" VERSION="20261205" COMMENT="XMLDB file for the Interactive book activity"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -81,6 +81,7 @@
         <FIELD NAME="reviewclosed" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="255" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt after the quiz closes: review_options flags"/>
         <FIELD NAME="reviewduring" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="190" SEQUENCE="false" COMMENT="What learners see while answering a graded attempt, with behaviours that mark questions straight away: review_options flags"/>
         <FIELD NAME="reviewimmediately" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="255" SEQUENCE="false" COMMENT="What learners see of a graded attempt for two minutes after submitting it: review_options flags"/>
+        <FIELD NAME="password" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="The password learners must enter to attempt a graded quiz, or empty for none"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -151,6 +152,7 @@
         <FIELD NAME="timeclose" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="timelimit" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="maxattempts" TYPE="int" LENGTH="6" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="password" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="A password to use instead of the quiz's, or null to keep the quiz's"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

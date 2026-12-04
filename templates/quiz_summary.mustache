@@ -24,6 +24,7 @@
     * typelabel - Practice quiz or Graded quiz.
     * grading - How a graded quiz is graded, or empty.
     * standalone - True if the quiz is shown on its own page.
+    * passwordrequired - True if learners need a password to attempt the quiz.
     * timing - When the quiz opens and closes and its time limit, or empty.
     * hasquestions, questions - number, name, missing.
     * questionsurl - URL of the questions page.
@@ -49,6 +50,9 @@
         {{#timing}}
         <p class="small">{{timing}}</p>
         {{/timing}}
+        {{#passwordrequired}}
+        <p class="small">{{#str}} quizpasswordrequired, mod_interactivebook {{/str}}</p>
+        {{/passwordrequired}}
         {{#standalone}}
         <p class="small">{{#str}} quizstandaloneinfo, mod_interactivebook {{/str}}</p>
         {{/standalone}}

@@ -321,5 +321,21 @@ function xmldb_interactivebook_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121800, 'interactivebook');
     }
 
+    if ($oldversion < 2026121900) {
+        // A password to attempt a graded quiz, for the quiz and in overrides, as in the core Quiz.
+        $table = new xmldb_table('interactivebook_quizzes');
+        $field = new xmldb_field('password', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, '', 'reviewimmediately');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $table = new xmldb_table('interactivebook_overrides');
+        $field = new xmldb_field('password', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'maxattempts');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2026121900, 'interactivebook');
+    }
+
     return true;
 }

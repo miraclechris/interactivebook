@@ -50,14 +50,14 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $quiz = new backup_nested_element('quiz', ['id'], [
             'name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'itemnumber', 'standalone',
             'timeopen', 'timeclose', 'timelimit', 'shufflequestions', 'shuffleanswers', 'reviewafter', 'reviewclosed',
-            'reviewduring', 'reviewimmediately',
+            'reviewduring', 'reviewimmediately', 'password',
             'timecreated', 'timemodified',
         ]);
         $feedbacks = new backup_nested_element('overallfeedbacks');
         $feedback = new backup_nested_element('overallfeedback', ['id'], ['mingrade', 'feedback', 'feedbackformat']);
         $overrides = new backup_nested_element('overrides');
         $override = new backup_nested_element('override', ['id'], [
-            'userid', 'groupid', 'timeopen', 'timeclose', 'timelimit', 'maxattempts',
+            'userid', 'groupid', 'timeopen', 'timeclose', 'timelimit', 'maxattempts', 'password',
         ]);
         $slots = new backup_nested_element('slots');
         $slot = new backup_nested_element('slot', ['id'], ['slot', 'maxmark']);

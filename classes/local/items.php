@@ -534,6 +534,7 @@ class items {
             'typelabel' => get_string($quiz->graded ? 'gradedquiz' : 'practicequiz', 'mod_interactivebook'),
             'grading' => $quiz->graded ? $this->describe_quiz_grading($quiz) : '',
             'standalone' => !empty($quiz->standalone),
+            'passwordrequired' => quiz_password::is_required($quiz),
             'timing' => implode(' ', quizzes::describe_timing($quiz)),
             'questions' => $questions,
             'hasquestions' => !empty($questions),

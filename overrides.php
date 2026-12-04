@@ -169,6 +169,7 @@ if (!$list) {
         get_string('quizclose', 'mod_interactivebook'),
         get_string('timelimit', 'mod_interactivebook'),
         get_string('attemptsallowed', 'mod_interactivebook'),
+        get_string('overridepassword', 'mod_interactivebook'),
         '',
     ];
     foreach ($list as $override) {
@@ -186,6 +187,8 @@ if (!$list) {
                 : get_string('overridenolimit', 'mod_interactivebook')),
             $override->maxattempts === null ? $keep : ($override->maxattempts ? (int) $override->maxattempts
                 : get_string('unlimited')),
+            // The password itself is only shown in the form.
+            $override->password === null ? $keep : get_string('overridepasswordset', 'mod_interactivebook'),
             html_writer::link($edit, get_string('edit'), ['class' => 'me-2']) .
                 html_writer::link($delete, get_string('delete')),
         ];
