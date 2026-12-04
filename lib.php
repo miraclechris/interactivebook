@@ -274,15 +274,12 @@ function interactivebook_question_pluginfile(
     $quba = $attempts->load_usage($attempt);
     $displayoptions = $attempts->get_display_options();
     if (!$reviewer && !has_capability('mod/interactivebook:edit', $modcontext)) {
-        // A learner sees only what the review options show of their submitted graded attempt.
+        // A learner sees only what the review options show of their graded attempt, while answering it and after.
         $quiz = $DB->get_record('interactivebook_quizzes', ['id' => $attempt->quizid], '*', MUST_EXIST);
         $quiz = (new \mod_interactivebook\local\overrides($book, $modcontext))->apply($quiz, (int) $attempt->userid);
-        $flags = \mod_interactivebook\local\review_options::ALL;
-        if ($attempt->state === \mod_interactivebook\local\attempts::FINISHED) {
-            $flags = \mod_interactivebook\local\review_options::get_for_attempt($quiz, $attempt, time());
-            if (!($flags & \mod_interactivebook\local\review_options::ATTEMPT)) {
-                send_file_not_found();
-            }
+        $flags = \mod_interactivebook\local\review_options::get_for_attempt($quiz, $attempt, time());
+        if (!($flags & \mod_interactivebook\local\review_options::ATTEMPT)) {
+            send_file_not_found();
         }
         \mod_interactivebook\local\review_options::apply($displayoptions, $flags);
     }

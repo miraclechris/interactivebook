@@ -50,6 +50,7 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $quiz = new backup_nested_element('quiz', ['id'], [
             'name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'itemnumber', 'standalone',
             'timeopen', 'timeclose', 'timelimit', 'shufflequestions', 'shuffleanswers', 'reviewafter', 'reviewclosed',
+            'reviewduring', 'reviewimmediately',
             'timecreated', 'timemodified',
         ]);
         $feedbacks = new backup_nested_element('overallfeedbacks');

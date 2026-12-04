@@ -80,7 +80,11 @@ if ($type === items::TYPE_H5P) {
 } else if ($type === items::TYPE_QUIZ) {
     $quiz = $item ? (new quizzes($book, $context))->get_for_item($item->id) : null;
     $feedback = $quiz ? (new \mod_interactivebook\local\feedback($context))->get_all((int) $quiz->id) : [];
-    $form = new quiz_item_form($PAGE->url, ['context' => $context, 'feedbackcount' => count($feedback) + 1]);
+    $form = new quiz_item_form($PAGE->url, [
+        'context' => $context,
+        'feedbackcount' => count($feedback) + 1,
+        'behaviour' => $quiz ? (string) $quiz->behaviour : '',
+    ]);
     $data = new stdClass();
     if ($item) {
         $data->name = $quiz->name;
@@ -88,8 +92,9 @@ if ($type === items::TYPE_H5P) {
             $data->$field = $quiz->$field;
         }
         $data->grade = (float) $data->grade;
-        $data->reviewafter = review_options::to_form((int) $quiz->reviewafter);
-        $data->reviewclosed = review_options::to_form((int) $quiz->reviewclosed);
+        foreach (review_options::get_times() as $time) {
+            $data->$time = review_options::to_form((int) $quiz->$time);
+        }
         if ($quiz->graded && $quiz->itemnumber) {
             $data->gradepass = (new \mod_interactivebook\local\gradeitems($book))->get_gradepass((int) $quiz->itemnumber);
         }

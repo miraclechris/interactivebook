@@ -136,6 +136,17 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
         // Dates move with the course start date when a course is restored as a new one.
         $data->timeopen = $this->apply_date_offset($data->timeopen ?? 0);
         $data->timeclose = $this->apply_date_offset($data->timeclose ?? 0);
+        if (!isset($data->reviewduring)) {
+            // A backup from before version 0.16.0, which always showed maximum marks and everything
+            // during an attempt, and the same immediately after submitting as later.
+            foreach (['reviewafter', 'reviewclosed'] as $field) {
+                if (isset($data->$field)) {
+                    $data->$field = (int) $data->$field | \mod_interactivebook\local\review_options::MAXMARKS;
+                }
+            }
+            $data->reviewduring = \mod_interactivebook\local\review_options::DURING_FLAGS;
+            $data->reviewimmediately = $data->reviewafter ?? \mod_interactivebook\local\review_options::ALL;
+        }
 
         $newid = $DB->insert_record('interactivebook_quizzes', $data);
         $this->set_mapping('interactivebook_quiz', $oldid, $newid);

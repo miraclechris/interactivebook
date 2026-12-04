@@ -16,6 +16,7 @@
 
 namespace mod_interactivebook\form;
 
+use mod_interactivebook\local\attempts;
 use mod_interactivebook\local\feedback;
 use mod_interactivebook\local\review_options;
 
@@ -25,6 +26,10 @@ require_once($CFG->libdir . '/formslib.php');
 
 /**
  * Form for a quiz's settings: its name, whether it is graded, and how it is attempted.
+ *
+ * Custom data: context, the module context; feedbackcount, the number of overall feedback entries
+ * to show; and behaviour, the quiz's current question behaviour, which is offered even if an
+ * administrator has since disabled it.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -61,12 +66,11 @@ class quiz_item_form extends \moodleform {
         $mform->addElement('advcheckbox', 'standalone', get_string('quizstandalone', 'mod_interactivebook'));
         $mform->addHelpButton('standalone', 'quizstandalone', 'mod_interactivebook');
 
-        $mform->addElement('select', 'behaviour', get_string('quizbehaviour', 'mod_interactivebook'), [
-            'interactive' => get_string('quizbehaviourinteractive', 'mod_interactivebook'),
-            'deferredfeedback' => get_string('quizbehaviourdeferred', 'mod_interactivebook'),
-        ]);
+        // The behaviours installed on the site, as in the core Quiz.
+        $behaviours = attempts::get_behaviour_options((string) ($this->_customdata['behaviour'] ?? ''));
+        $mform->addElement('select', 'behaviour', get_string('quizbehaviour', 'mod_interactivebook'), $behaviours);
         $mform->addHelpButton('behaviour', 'quizbehaviour', 'mod_interactivebook');
-        $mform->setDefault('behaviour', \mod_interactivebook\local\attempts::PRACTICE_BEHAVIOUR);
+        $mform->setDefault('behaviour', attempts::PRACTICE_BEHAVIOUR);
 
         $mform->addElement('float', 'grade', get_string('maximumgrade'));
         $mform->setDefault('grade', 10);
@@ -107,31 +111,49 @@ class quiz_item_form extends \moodleform {
         $mform->addHelpButton('shuffleanswers', 'shuffleanswers', 'mod_interactivebook');
         $mform->setDefault('shuffleanswers', 1);
 
-        // What learners see of their submitted graded attempts.
+        // What learners see of their graded attempts, at four times as in the core Quiz.
         $mform->addElement('header', 'reviewhdr', get_string('reviewoptions', 'mod_interactivebook'));
         $mform->addElement('static', 'reviewintro', '', get_string('reviewoptions_desc', 'mod_interactivebook'));
-        foreach (['reviewafter', 'reviewclosed'] as $phase) {
+        foreach (review_options::get_times() as $time) {
             $boxes = [];
-            foreach (review_options::get_flags() as $flag => $string) {
+            foreach (review_options::get_flags($time) as $flag => $string) {
                 $boxes[] = $mform->createElement('advcheckbox', $flag, '', get_string($string, 'mod_interactivebook'));
             }
-            $mform->addGroup($boxes, $phase, get_string($phase, 'mod_interactivebook'), '<br>');
+            $mform->addGroup($boxes, $time, get_string($time, 'mod_interactivebook'), '<br>');
             // The default is set on the group, so that a saved quiz's values replace it.
-            $mform->setDefault($phase, review_options::to_form(review_options::ALL));
-            $mform->addHelpButton($phase, $phase, 'mod_interactivebook');
-            $mform->hideIf($phase, 'graded', 'eq', 0);
-        }
-        // Without the attempt itself, there is nothing to show the rest on.
-        foreach (['reviewafter', 'reviewclosed'] as $phase) {
-            foreach (array_keys(review_options::get_flags()) as $flag) {
-                if ($flag !== review_options::ATTEMPT && $flag !== review_options::MARKS) {
-                    $mform->disabledIf(
-                        $phase . '[' . $flag . ']',
-                        $phase . '[' . review_options::ATTEMPT . ']'
-                    );
+            $default = $time === review_options::DURING ? review_options::DURING_FLAGS : review_options::ALL;
+            $mform->setDefault($time, review_options::to_form($default));
+            $mform->addHelpButton($time, $time, 'mod_interactivebook');
+            $mform->hideIf($time, 'graded', 'eq', 0);
+
+            // Marks are out of the maximum marks, so they need those too.
+            $mform->disabledIf($time . '[' . review_options::MARKS . ']', $time . '[' . review_options::MAXMARKS . ']');
+            if ($time !== review_options::DURING) {
+                // Without the attempt itself, there is nothing to show these on.
+                $needattempt = [
+                    review_options::CORRECTNESS,
+                    review_options::SPECIFICFEEDBACK,
+                    review_options::GENERALFEEDBACK,
+                    review_options::RIGHTANSWER,
+                ];
+                foreach ($needattempt as $flag) {
+                    $mform->disabledIf($time . '[' . $flag . ']', $time . '[' . review_options::ATTEMPT . ']');
                 }
             }
         }
+        // During the attempt, behaviours such as deferred feedback show nothing more than the questions.
+        // Options that do not apply are hidden rather than disabled, so that they keep their values.
+        $during = review_options::DURING;
+        foreach (array_keys($behaviours) as $behaviour) {
+            $usable = review_options::get_usable_during((string) $behaviour);
+            foreach (array_keys(review_options::get_flags($during)) as $flag) {
+                if (!($usable & $flag)) {
+                    $mform->hideIf($during . '[' . $flag . ']', 'behaviour', 'eq', $behaviour);
+                }
+            }
+        }
+        // Without a close date, the quiz never closes.
+        $mform->hideIf(review_options::AFTER_CLOSE, 'timeclose[enabled]', 'notchecked');
 
         // Overall feedback, by the learner's grade.
         $mform->addElement('header', 'feedbackhdr', get_string('overallfeedback', 'mod_interactivebook'));

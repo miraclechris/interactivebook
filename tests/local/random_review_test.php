@@ -200,40 +200,70 @@ final class random_review_test extends \advanced_testcase {
         $quiz = $this->create_quiz([
             'graded' => 1,
             'reviewafter' => [review_options::ATTEMPT => 1, review_options::MARKS => 1, review_options::RIGHTANSWER => 0],
-            'reviewclosed' => review_options::ALL | 64,
+            'reviewclosed' => review_options::ALL | 256,
+            'reviewduring' => review_options::ALL,
         ]);
         $this->assertEquals(review_options::ATTEMPT | review_options::MARKS, $quiz->reviewafter);
         // Unknown flags are dropped.
         $this->assertEquals(review_options::ALL, $quiz->reviewclosed);
+        // During the attempt, the questions always show and there is no overall feedback yet.
+        $this->assertEquals(review_options::DURING_FLAGS, $quiz->reviewduring);
         $this->assertEquals(1, review_options::to_form((int) $quiz->reviewafter)[review_options::MARKS]);
         $this->assertEquals(0, review_options::to_form((int) $quiz->reviewafter)[review_options::RIGHTANSWER]);
     }
 
-    public function test_review_options_depend_on_the_close_date(): void {
+    public function test_review_options_depend_on_the_time(): void {
         $quiz = (object) [
+            'behaviour' => 'interactive',
             'timeclose' => 1000,
+            'reviewduring' => review_options::CORRECTNESS,
+            'reviewimmediately' => review_options::ATTEMPT,
             'reviewafter' => review_options::MARKS,
             'reviewclosed' => review_options::ALL,
         ];
-        $graded = (object) ['graded' => 1];
+        $graded = (object) ['graded' => 1, 'state' => attempts::FINISHED, 'timefinish' => 500];
+        // For two minutes after submitting, then until the quiz closes, then after.
+        $this->assertSame(review_options::ATTEMPT, review_options::get_for_attempt($quiz, $graded, 619));
+        $this->assertSame(review_options::MARKS, review_options::get_for_attempt($quiz, $graded, 620));
         $this->assertSame(review_options::MARKS, review_options::get_for_attempt($quiz, $graded, 999));
-        $this->assertSame(review_options::ALL, review_options::get_for_attempt($quiz, $graded, 1001));
+        $this->assertSame(review_options::ALL, review_options::get_for_attempt($quiz, $graded, 1000));
         // Practice attempts always show everything.
-        $this->assertSame(review_options::ALL, review_options::get_for_attempt($quiz, (object) ['graded' => 0], 999));
-        // Without a close date, the first set always applies.
+        $practice = (object) ['graded' => 0, 'state' => attempts::FINISHED, 'timefinish' => 500];
+        $this->assertSame(review_options::ALL, review_options::get_for_attempt($quiz, $practice, 999));
+        // Without a close date, later while open always applies.
         $quiz->timeclose = 0;
         $this->assertSame(review_options::MARKS, review_options::get_for_attempt($quiz, $graded, PHP_INT_MAX));
+        // A submission at the close date is still seen immediately after.
+        $quiz->timeclose = 1000;
+        $graded->timefinish = 999;
+        $this->assertSame(review_options::ALL, review_options::get_for_attempt($quiz, $graded, 1001));
+
+        // During the attempt the questions show, with what the behaviour can use.
+        $inprogress = (object) ['graded' => 1, 'state' => attempts::IN_PROGRESS, 'timefinish' => 0];
+        $this->assertSame(
+            review_options::ATTEMPT | review_options::CORRECTNESS,
+            review_options::get_for_attempt($quiz, $inprogress, 999)
+        );
+        $quiz->behaviour = 'deferredfeedback';
+        $this->assertSame(review_options::ATTEMPT, review_options::get_for_attempt($quiz, $inprogress, 999));
     }
 
     public function test_review_options_hide_from_the_display_options(): void {
         $options = (new attempts($this->book, $this->context))->get_display_options(true);
-        review_options::apply($options, review_options::ATTEMPT | review_options::GENERALFEEDBACK);
+        review_options::apply($options, review_options::ATTEMPT | review_options::GENERALFEEDBACK | review_options::MAXMARKS);
         $this->assertSame(\question_display_options::HIDDEN, $options->correctness);
         $this->assertSame(\question_display_options::MAX_ONLY, $options->marks);
         $this->assertSame(\question_display_options::HIDDEN, $options->feedback);
         $this->assertSame(\question_display_options::HIDDEN, $options->rightanswer);
         $this->assertSame(\question_display_options::HIDDEN, $options->manualcomment);
         $this->assertSame(\question_display_options::VISIBLE, $options->generalfeedback);
+
+        // Without maximum marks, no marks show at all.
+        $options = (new attempts($this->book, $this->context))->get_display_options(true);
+        review_options::apply($options, review_options::ATTEMPT | review_options::MARKS);
+        $this->assertSame(\question_display_options::HIDDEN, $options->marks);
+        $this->assertFalse(review_options::shows_marks(review_options::MARKS));
+        $this->assertTrue(review_options::shows_marks(review_options::MARKS | review_options::MAXMARKS));
     }
 
     public function test_a_learner_sees_only_what_the_review_options_allow(): void {
@@ -241,7 +271,8 @@ final class random_review_test extends \advanced_testcase {
         $quiz = $this->create_quiz([
             'questionids' => [$this->questionids[0]],
             'graded' => 1,
-            'reviewafter' => review_options::MARKS,
+            'reviewimmediately' => review_options::MARKS | review_options::MAXMARKS,
+            'reviewafter' => review_options::MARKS | review_options::MAXMARKS,
         ]);
         $manager = new attempts($this->book, $this->context);
         $attempt = $manager->start($quiz->id, $this->student->id);
@@ -265,7 +296,7 @@ final class random_review_test extends \advanced_testcase {
         $this->assertArrayHasKey('grade', $data['gradeinfo']);
 
         // Without marks, neither the score nor the grade is shown.
-        $quiz->reviewafter = 0;
+        $quiz->reviewimmediately = review_options::MAXMARKS;
         $renderable = new \mod_interactivebook\output\practice_quiz(
             $this->book,
             $this->context,

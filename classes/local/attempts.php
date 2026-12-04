@@ -30,7 +30,8 @@ require_once($CFG->libdir . '/questionlib.php');
  *
  * Each attempt is a row in interactivebook_attempts with its own question usage, which holds
  * the questions as they were when the attempt started and every answer given. A learner has at
- * most one attempt in progress per quiz. Each quiz has its own question behaviour: interactive,
+ * most one attempt in progress per quiz. Each quiz has its own question behaviour, as in the core
+ * Quiz: any archetypal behaviour installed on the site, such as interactive with multiple tries,
  * where each question has a Check button that marks it straight away, or deferred feedback, where
  * nothing is marked until the learner submits.
  *
@@ -57,8 +58,6 @@ class attempts {
     /** @var string The default question behaviour of new quizzes. */
     public const PRACTICE_BEHAVIOUR = 'interactive';
 
-    /** @var string[] The question behaviours a quiz can use. */
-    public const BEHAVIOURS = ['interactive', 'deferredfeedback'];
 
     /** @var int Seconds after an attempt is due during which answers sent are still accepted, for slow connections. */
     public const GRACE_PERIOD = 60;
@@ -228,6 +227,43 @@ class attempts {
     }
 
     /**
+     * Returns the question behaviours a quiz can use, in the order the site prefers.
+     *
+     * These are the archetypal behaviours installed on the site, less those an administrator has
+     * disabled, except that a quiz's current behaviour is always included.
+     *
+     * @param string $current The quiz's current behaviour, or '' for a new quiz.
+     * @return array Behaviour names, localised, keyed by behaviour.
+     */
+    public static function get_behaviour_options(string $current = ''): array {
+        return question_engine::get_behaviour_options($current);
+    }
+
+    /**
+     * Tells whether a behaviour is an archetypal behaviour installed on the site.
+     *
+     * @param string $behaviour The behaviour name.
+     * @return bool
+     */
+    public static function is_behaviour_installed(string $behaviour): bool {
+        return array_key_exists($behaviour, question_engine::get_archetypal_behaviours());
+    }
+
+    /**
+     * Tells whether questions can finish before the learner submits the attempt, as they do with
+     * interactive with multiple tries once the learner gets a question right or runs out of tries.
+     *
+     * With a behaviour where they cannot, such as deferred feedback or adaptive, learners need a
+     * button to submit the attempt to have it marked.
+     *
+     * @param string $behaviour The behaviour name.
+     * @return bool
+     */
+    public static function can_finish_during_attempt(string $behaviour): bool {
+        return self::is_behaviour_installed($behaviour) && question_engine::can_questions_finish_during_the_attempt($behaviour);
+    }
+
+    /**
      * Returns an attempt by id, checking it belongs to a quiz in this book.
      *
      * @param int $attemptid The attempt id.
@@ -289,7 +325,8 @@ class attempts {
             throw new \moodle_exception($closed === 'notopen' ? 'quiznotopen' : 'quizclosed', 'mod_interactivebook');
         }
 
-        $behaviour = in_array($quiz->behaviour ?? '', self::BEHAVIOURS) ? $quiz->behaviour : self::PRACTICE_BEHAVIOUR;
+        // A behaviour uninstalled since the quiz was set up falls back to the default.
+        $behaviour = self::is_behaviour_installed((string) ($quiz->behaviour ?? '')) ? $quiz->behaviour : self::PRACTICE_BEHAVIOUR;
         $quba = question_engine::make_questions_usage_by_activity('mod_interactivebook', $this->context);
         $quba->set_preferred_behaviour($behaviour);
         foreach ($this->pick_questions($quiz, $slots) as [$question, $maxmark]) {

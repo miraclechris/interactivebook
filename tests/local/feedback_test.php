@@ -216,7 +216,7 @@ final class feedback_test extends \advanced_testcase {
             'graded' => 1,
             'behaviour' => 'deferredfeedback',
             'feedback' => $this->feedback,
-            'reviewafter' => review_options::ALL & ~review_options::OVERALLFEEDBACK,
+            'reviewimmediately' => review_options::ALL & ~review_options::OVERALLFEEDBACK,
         ]);
         $data = $this->submit_and_view($quiz, 2);
         $this->assertArrayNotHasKey('overallfeedback', $data['review']);

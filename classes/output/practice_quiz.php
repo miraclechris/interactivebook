@@ -88,7 +88,8 @@ class practice_quiz implements renderable, templatable {
         $this->quiz = (new overrides($this->book, $this->context))->apply($this->quiz, $this->userid);
         $quiz = $this->quiz;
         $graded = !empty($quiz->graded);
-        $deferred = $quiz->behaviour === 'deferredfeedback';
+        // With behaviours such as deferred feedback, nothing is marked until the learner submits.
+        $deferred = !(review_options::get_usable_during((string) $quiz->behaviour) & review_options::SPECIFICFEEDBACK);
         $data = [
             'itemid' => $this->item->id,
             'name' => format_string($quiz->name, true, ['context' => $this->context, 'escape' => false]),
@@ -120,7 +121,6 @@ class practice_quiz implements renderable, templatable {
         $attempt = $manager->get_current($quiz->id, $this->userid);
         if ($attempt) {
             $data['attempt'] = $this->export_attempt($manager, $attempt, false, $count);
-            $data['attempt']['canfinish'] = $graded || $deferred;
             // A practice attempt at a closed quiz cannot be restarted.
             $data['attempt']['canrestart'] = !$graded && !attempts::get_closed_reason($quiz, time());
             if (!empty($attempt->timedue)) {
@@ -174,8 +174,8 @@ class practice_quiz implements renderable, templatable {
 
         $quba = $manager->load_usage($attempt);
         $options = $manager->get_display_options($readonly);
-        // A submitted graded attempt shows what the teacher chose in the review options.
-        $flags = $readonly ? review_options::get_for_attempt($this->quiz, $attempt, time()) : review_options::ALL;
+        // A graded attempt shows what the teacher chose in the review options, while it is answered and after.
+        $flags = review_options::get_for_attempt($this->quiz, $attempt, time());
         review_options::apply($options, $flags);
         $questions = '';
         if ($flags & review_options::ATTEMPT) {
@@ -194,6 +194,10 @@ class practice_quiz implements renderable, templatable {
         if (!$readonly) {
             $data['formid'] = 'mod_interactivebook-attempt-' . $attempt->id;
             $data['slots'] = implode(',', $quba->get_slots());
+            // Learners need a button to submit unless every question can finish as they check it. The
+            // attempt keeps the behaviour it started with, even if the teacher has changed the quiz's.
+            $data['canfinish'] = !empty($this->quiz->graded) ||
+                !attempts::can_finish_during_attempt($quba->get_preferred_behaviour());
             // A graded attempt cannot be started again, so it keeps the questions it began with.
             $data['outofdate'] = empty($this->quiz->graded) && $count > 0 && !$manager->is_up_to_date($attempt, $quba);
             $PAGE->requires->js_call_amd('core_question/question_engine', 'initForm', ['#' . $data['formid']]);
@@ -208,7 +212,7 @@ class practice_quiz implements renderable, templatable {
                 $data['overallfeedback'] = $feedback->get_for_fraction((int) $this->quiz->id, (float) $fraction);
             }
         }
-        $score = ($flags & review_options::MARKS) ? $manager->get_score($quba) : null;
+        $score = review_options::shows_marks($flags) ? $manager->get_score($quba) : null;
         if ($score) {
             $data['score'] = get_string('practicescore', 'mod_interactivebook', (object) [
                 'mark' => format_float($score[0], 2),
@@ -241,7 +245,10 @@ class practice_quiz implements renderable, templatable {
             $info['lines'][] = get_string('gradetopass', 'mod_interactivebook', format_float($gradepass, 2));
         }
         $grade = (new grading($this->book, $this->context))->get_user_grade($quiz, $this->userid);
-        if ($grade !== null && (review_options::get_for_graded_quiz($quiz, time()) & review_options::MARKS)) {
+        // The grade shows if the review options show the marks of the learner's latest attempt now.
+        $last = $manager->get_last_finished($quiz->id, $this->userid, true);
+        $showgrade = $last && review_options::shows_marks(review_options::get_for_attempt($quiz, $last, time()));
+        if ($grade !== null && $showgrade) {
             $info['grade'] = get_string('yourgrade', 'mod_interactivebook', (object) [
                 'grade' => format_float($grade, 2),
                 'max' => format_float((float) $quiz->grade, 2),

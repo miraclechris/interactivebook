@@ -88,8 +88,8 @@ Feature: Graded quizzes in a chapter
 
   Scenario: Review options decide what a learner sees of a submitted attempt
     Given the following "mod_interactivebook > quizzes" exist:
-      | book         | chapter | name       | questions  | graded | behaviour        | reviewafter |
-      | Cell biology | Cells   | Cells test | Cell parts | 1      | deferredfeedback | 4           |
+      | book         | chapter | name       | questions  | graded | behaviour        | reviewimmediately | reviewafter |
+      | Cell biology | Cells   | Cells test | Cell parts | 1      | deferredfeedback | 132               | 132         |
     When I am on the "Cell biology" "interactivebook activity" page logged in as student1
     And I press "Start attempt"
     And I set the field "True" to "1"
@@ -102,6 +102,9 @@ Feature: Graded quizzes in a chapter
     And I turn editing mode on
     And I click on "Quiz settings" "link"
     And I expand all fieldsets
+    And the field "reviewimmediately[4]" matches value "1"
+    And the field "reviewimmediately[128]" matches value "1"
+    And the field "reviewimmediately[1]" matches value "0"
     And the field "reviewafter[4]" matches value "1"
     And the field "reviewafter[1]" matches value "0"
 
