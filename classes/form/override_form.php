@@ -16,6 +16,8 @@
 
 namespace mod_interactivebook\form;
 
+use mod_interactivebook\local\overrides;
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/formslib.php');
@@ -108,6 +110,16 @@ class override_form extends \moodleform {
             $mform->addElement('select', 'maxattempts', get_string('attemptsallowed', 'mod_interactivebook'), $attemptoptions);
             $mform->setDefault('maxattempts', $quiz->maxattempts);
             $mform->hideIf('maxattempts', 'override_maxattempts');
+
+            $mform->addElement('advcheckbox', 'override_password', '', get_string(
+                'overridefield',
+                'mod_interactivebook',
+                get_string('quizpassword', 'mod_interactivebook')
+            ));
+            $mform->addElement('passwordunmask', 'password', get_string('quizpassword', 'mod_interactivebook'));
+            $mform->setType('password', PARAM_RAW);
+            $mform->addHelpButton('password', 'overridepassword', 'mod_interactivebook');
+            $mform->hideIf('password', 'override_password');
         }
 
         $this->add_action_buttons(true, get_string('save', 'admin'));
@@ -132,6 +144,12 @@ class override_form extends \moodleform {
         if ($open && $close && $close <= $open) {
             $errors['timeclose'] = get_string('errorclosebeforeopen', 'mod_interactivebook');
         }
+        $password = (string) ($values[overrides::PASSWORD] ?? '');
+        if (!empty($data['override_password']) && $password === '') {
+            $errors['password'] = get_string('required');
+        } else if (\core_text::strlen($password) > \mod_interactivebook\local\quiz_password::MAXLENGTH) {
+            $errors['password'] = get_string('errorpasswordlength', 'mod_interactivebook');
+        }
         return $errors;
     }
 
@@ -139,13 +157,15 @@ class override_form extends \moodleform {
      * Returns the overridden values from submitted data: null for each setting not overridden.
      *
      * @param \stdClass $data Submitted data.
-     * @return array Values keyed by overrides::FIELDS.
+     * @return array Values keyed by overrides::FIELDS and overrides::PASSWORD.
      */
     public static function get_values(\stdClass $data): array {
         $values = [];
-        foreach (\mod_interactivebook\local\overrides::FIELDS as $field) {
+        foreach (overrides::FIELDS as $field) {
             $values[$field] = empty($data->{'override_' . $field}) ? null : (int) ($data->$field ?? 0);
         }
+        $field = overrides::PASSWORD;
+        $values[$field] = empty($data->{'override_' . $field}) ? null : (string) ($data->$field ?? '');
         return $values;
     }
 
@@ -157,11 +177,16 @@ class override_form extends \moodleform {
      */
     public static function prepare(\stdClass $override): array {
         $data = [];
-        foreach (\mod_interactivebook\local\overrides::FIELDS as $field) {
+        foreach (overrides::FIELDS as $field) {
             $data['override_' . $field] = $override->$field === null ? 0 : 1;
             if ($override->$field !== null) {
                 $data[$field] = (int) $override->$field;
             }
+        }
+        $field = overrides::PASSWORD;
+        $data['override_' . $field] = ($override->$field ?? null) === null ? 0 : 1;
+        if (($override->$field ?? null) !== null) {
+            $data[$field] = (string) $override->$field;
         }
         return $data;
     }

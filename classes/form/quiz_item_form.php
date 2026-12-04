@@ -104,6 +104,15 @@ class quiz_item_form extends \moodleform {
         $mform->addHelpButton('timelimit', 'timelimit', 'mod_interactivebook');
         $mform->hideIf('timelimit', 'graded', 'eq', 0);
 
+        // Extra restrictions on attempts at a graded quiz, as in the core Quiz.
+        $mform->addElement('header', 'restrictionshdr', get_string('extrarestrictions', 'mod_interactivebook'));
+        $mform->addElement('passwordunmask', 'password', get_string('quizpassword', 'mod_interactivebook'));
+        $mform->setType('password', PARAM_RAW);
+        $mform->addHelpButton('password', 'quizpassword', 'mod_interactivebook');
+        $mform->hideIf('password', 'graded', 'eq', 0);
+        $mform->addElement('static', 'restrictionspractice', '', get_string('extrarestrictions_practice', 'mod_interactivebook'));
+        $mform->hideIf('restrictionspractice', 'graded', 'eq', 1);
+
         $mform->addElement('header', 'orderhdr', get_string('questionorder', 'mod_interactivebook'));
         $mform->addElement('advcheckbox', 'shufflequestions', get_string('shufflequestions', 'mod_interactivebook'));
         $mform->addHelpButton('shufflequestions', 'shufflequestions', 'mod_interactivebook');
@@ -251,6 +260,9 @@ class quiz_item_form extends \moodleform {
                 $errors['feedbackboundary[' . $i . ']'] = get_string('errorfeedbackduplicate', 'mod_interactivebook');
             }
             $boundaries[(string) $value] = true;
+        }
+        if (\core_text::strlen((string) ($data['password'] ?? '')) > \mod_interactivebook\local\quiz_password::MAXLENGTH) {
+            $errors['password'] = get_string('errorpasswordlength', 'mod_interactivebook');
         }
         if (!empty($data['timelimit']) && $data['timelimit'] < 0) {
             $errors['timelimit'] = get_string('errortimelimit', 'mod_interactivebook');

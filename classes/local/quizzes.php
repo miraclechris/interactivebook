@@ -47,6 +47,7 @@ class quizzes {
     public const SETTINGS = [
         'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone', 'timeopen', 'timeclose', 'timelimit',
         'shufflequestions', 'shuffleanswers', 'reviewduring', 'reviewimmediately', 'reviewafter', 'reviewclosed',
+        'password',
     ];
 
     /** @var string The question area used in question_references. */
@@ -186,6 +187,7 @@ class quizzes {
                 'reviewimmediately' => review_options::ALL,
                 'reviewafter' => review_options::ALL,
                 'reviewclosed' => review_options::ALL,
+                'password' => '',
             ];
         }
         $quiz->name = $formdata->name;
@@ -210,6 +212,11 @@ class quizzes {
         }
         if ($quiz->timeopen && $quiz->timeclose && $quiz->timeclose <= $quiz->timeopen) {
             throw new \moodle_exception('errorclosebeforeopen', 'mod_interactivebook');
+        }
+        // Only graded quizzes ask for it, but a practice quiz keeps it in case it is graded again.
+        $quiz->password = (string) ($quiz->password ?? '');
+        if (\core_text::strlen($quiz->password) > quiz_password::MAXLENGTH) {
+            throw new \moodle_exception('errorpasswordlength', 'mod_interactivebook');
         }
         $quiz->timemodified = $now;
         if (empty($quiz->id)) {

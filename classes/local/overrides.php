@@ -20,13 +20,15 @@ use context_module;
 use stdClass;
 
 /**
- * Different dates, time limit or number of attempts at a quiz for one learner or one group.
+ * Different dates, time limit, number of attempts or password of a quiz for one learner or one group.
  *
  * As in the core Quiz:
  * - A field left empty (null) in an override keeps the quiz's own setting.
  * - When a learner is in several groups with overrides, they get the most generous value of
  *   each: the earliest open date, the latest close date, the longest time limit and the most
  *   attempts, where 0 means no close date, no time limit or unlimited attempts.
+ * - A group's password is accepted alongside the passwords of the learner's other groups with
+ *   overrides, instead of the quiz's own password.
  * - A user override comes before any group override.
  *
  * Callers are responsible for capability, group and sesskey checks.
@@ -41,6 +43,9 @@ class overrides {
 
     /** @var string[] The quiz settings an override can change. */
     public const FIELDS = ['timeopen', 'timeclose', 'timelimit', 'maxattempts'];
+
+    /** @var string The override field holding a password, which is text rather than a number. */
+    public const PASSWORD = 'password';
 
     /** @var stdClass The interactivebook record. */
     protected stdClass $book;
@@ -64,23 +69,27 @@ class overrides {
      *
      * @param stdClass $quiz The quiz record.
      * @param int $userid The user.
-     * @return stdClass A copy of the quiz, with overridden set to true if any override applies.
+     * @return stdClass A copy of the quiz, with overridden set to true if any override applies, and
+     *     passwords, the passwords that are accepted (empty if none is needed).
      */
     public function apply(stdClass $quiz, int $userid): stdClass {
         global $DB;
         $result = clone $quiz;
         $result->overridden = false;
+        $result->passwords = ($quiz->password ?? '') === '' ? [] : [(string) $quiz->password];
         if (!$userid) {
             return $result;
         }
 
         $values = [];
+        $passwords = [];
         $groupids = array_values(groups_get_user_groups($this->book->course, $userid)[0] ?? []);
         if ($groupids) {
             [$insql, $params] = $DB->get_in_or_equal($groupids, SQL_PARAMS_NAMED);
             $params['quizid'] = $quiz->id;
             $groupoverrides = $DB->get_records_select(self::TABLE, "quizid = :quizid AND groupid $insql", $params);
             $values = self::combine_groups($groupoverrides);
+            $passwords = self::combine_group_passwords($groupoverrides);
         }
         $user = $DB->get_record(self::TABLE, ['quizid' => $quiz->id, 'userid' => $userid]);
         if ($user) {
@@ -89,12 +98,37 @@ class overrides {
                     $values[$field] = (int) $user->$field;
                 }
             }
+            if (($user->password ?? '') !== '') {
+                $passwords = [(string) $user->password];
+            }
         }
         foreach ($values as $field => $value) {
             $result->$field = $value;
             $result->overridden = true;
         }
+        if ($passwords) {
+            $result->password = $passwords[0];
+            $result->passwords = $passwords;
+            $result->overridden = true;
+        }
         return $result;
+    }
+
+    /**
+     * Returns the passwords that group overrides set: a learner in several groups may use any of them.
+     *
+     * @param stdClass[] $overrides Group override records.
+     * @return string[] The distinct passwords, in the order of the overrides.
+     */
+    public static function combine_group_passwords(array $overrides): array {
+        $passwords = [];
+        foreach ($overrides as $override) {
+            $password = (string) ($override->password ?? '');
+            if ($password !== '' && !in_array($password, $passwords, true)) {
+                $passwords[] = $password;
+            }
+        }
+        return $passwords;
     }
 
     /**
@@ -162,7 +196,8 @@ class overrides {
      * Adds or changes an override, and moves the deadlines of attempts in progress to match.
      *
      * @param int $quizid The quiz id. It must belong to this book.
-     * @param stdClass $data userid or groupid, and any of FIELDS. Null or missing fields keep the quiz setting.
+     * @param stdClass $data userid or groupid, and any of FIELDS and PASSWORD. Null or missing fields,
+     *     and an empty password, keep the quiz setting.
      * @param int $id The override to change, or 0 to add one.
      * @return stdClass The saved override.
      * @throws \moodle_exception If the user or group is not in the course, the values are not
@@ -199,6 +234,12 @@ class overrides {
             $override->$field = ($value === null || $value === '') ? null : max(0, (int) $value);
             $any = $any || $override->$field !== null;
         }
+        $password = (string) ($data->{self::PASSWORD} ?? '');
+        if (\core_text::strlen($password) > quiz_password::MAXLENGTH) {
+            throw new \moodle_exception('errorpasswordlength', 'mod_interactivebook');
+        }
+        $override->{self::PASSWORD} = $password === '' ? null : $password;
+        $any = $any || $password !== '';
         if (!$any) {
             throw new \moodle_exception('overridenothing', 'mod_interactivebook');
         }

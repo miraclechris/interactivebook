@@ -17,9 +17,13 @@
 /**
  * Handles the forms of a quiz, then returns to the quiz in its chapter or on its own page.
  *
- * Actions: start or restart a quiz (itemid), or save the answers in an attempt (attemptid),
- * for example when the learner presses a question's Check button. Saving with the finish
- * button pressed also submits the attempt.
+ * Actions: start or restart a quiz (itemid), save the answers in an attempt (attemptid), for
+ * example when the learner presses a question's Check button, or unlock an attempt in progress
+ * (attemptid) with the quiz password. Saving with the finish button pressed also submits the attempt.
+ *
+ * A graded quiz with a password needs it to start an attempt, sent as quizpassword with the
+ * start button. The attempt is then unlocked for this session; in another session, it must be
+ * unlocked with the password again before its answers can be saved.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -31,10 +35,12 @@ require(__DIR__ . '/../../config.php');
 use mod_interactivebook\local\attempts;
 use mod_interactivebook\local\chapters;
 use mod_interactivebook\local\items;
+use mod_interactivebook\local\overrides;
+use mod_interactivebook\local\quiz_password;
 use mod_interactivebook\local\quizzes;
 
 $id = required_param('id', PARAM_INT);                 // Course module id.
-$action = required_param('action', PARAM_ALPHA);       // One of start, restart or process.
+$action = required_param('action', PARAM_ALPHA);       // One of start, restart, process or unlock.
 $itemid = optional_param('itemid', 0, PARAM_INT);      // The quiz item, to start or restart.
 $attemptid = optional_param('attemptid', 0, PARAM_INT); // The attempt, to process.
 
@@ -52,7 +58,7 @@ $PAGE->set_url('/mod/interactivebook/attempt.php', ['id' => $cm->id]);
 $quizzes = new quizzes($book, $context);
 $attempts = new attempts($book, $context);
 
-if ($action === 'process') {
+if ($action === 'process' || $action === 'unlock') {
     $attempt = $attempts->get($attemptid);
     if ((int) $attempt->userid !== (int) $USER->id) {
         throw new moodle_exception('notyourattempt', 'mod_interactivebook');
@@ -79,14 +85,33 @@ if (!empty($quiz->standalone)) {
 }
 $returnurl->set_anchor('mod_interactivebook-quiz-' . $quiz->itemid);
 
-if ($action === 'process') {
+// The learner's own dates, attempts and password, if they have overrides.
+$quiz = (new overrides($book, $context))->apply($quiz, (int) $USER->id);
+$passwordwrong = function () use ($returnurl): void {
+    redirect($returnurl, get_string('quizpassworderror', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_ERROR);
+};
+
+if ($action === 'process' || $action === 'unlock') {
     if ($attempt->state !== attempts::IN_PROGRESS) {
         // An old form, for example from another tab after starting again.
         redirect($returnurl, get_string('attemptfinished', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
     }
+    if ($action === 'unlock') {
+        if (!quiz_password::check($quiz, optional_param('quizpassword', '', PARAM_RAW))) {
+            $passwordwrong();
+        }
+        quiz_password::unlock((int) $attempt->id);
+        redirect($returnurl);
+    }
+    if (!quiz_password::can_continue($quiz, (int) $attempt->id)) {
+        // A new session: the answers are only saved once the password is entered again.
+        $message = get_string('quizpasswordcontinue', 'mod_interactivebook');
+        redirect($returnurl, $message, null, \core\output\notification::NOTIFY_WARNING);
+    }
     try {
         if (optional_param('finish', '', PARAM_RAW) !== '') {
             $attempts->submit($attempt);
+            quiz_password::lock((int) $attempt->id);
             redirect($returnurl);
         }
         $attempts->process($attempt);
@@ -106,8 +131,6 @@ if ($action === 'process') {
         }
     }
 } else {
-    // The learner's own dates and attempts, if they have overrides.
-    $quiz = (new \mod_interactivebook\local\overrides($book, $context))->apply($quiz, (int) $USER->id);
     if (!$attempts->has_attempts_left($quiz, $USER->id) && !$attempts->get_current($quiz->id, $USER->id)) {
         redirect($returnurl, get_string('noattemptsleft', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
     }
@@ -116,8 +139,16 @@ if ($action === 'process') {
         $message = get_string($closed === 'notopen' ? 'quiznotopen' : 'quizclosed', 'mod_interactivebook');
         redirect($returnurl, $message, null, \core\output\notification::NOTIFY_INFO);
     }
-    if (!$attempts->start($quiz->id, $USER->id)) {
+    // Checked before starting, so that a wrong password starts nothing.
+    if (!quiz_password::check($quiz, optional_param('quizpassword', '', PARAM_RAW))) {
+        $passwordwrong();
+    }
+    $started = $attempts->start($quiz->id, $USER->id);
+    if (!$started) {
         redirect($returnurl, get_string('noquestionsyet', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_INFO);
+    }
+    if (quiz_password::is_required($quiz)) {
+        quiz_password::unlock((int) $started->id);
     }
 }
 

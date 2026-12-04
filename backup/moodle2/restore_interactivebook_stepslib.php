@@ -148,6 +148,9 @@ class restore_interactivebook_activity_structure_step extends restore_questions_
             $data->reviewimmediately = $data->reviewafter ?? \mod_interactivebook\local\review_options::ALL;
         }
 
+        // A backup from before version 0.17.0 has no password.
+        $data->password = (string) ($data->password ?? '');
+
         $newid = $DB->insert_record('interactivebook_quizzes', $data);
         $this->set_mapping('interactivebook_quiz', $oldid, $newid);
     }

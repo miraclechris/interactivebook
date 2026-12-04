@@ -22,6 +22,7 @@ use mod_interactivebook\local\feedback;
 use mod_interactivebook\local\gradeitems;
 use mod_interactivebook\local\overrides;
 use mod_interactivebook\local\grading;
+use mod_interactivebook\local\quiz_password;
 use mod_interactivebook\local\quizzes;
 use mod_interactivebook\local\review_options;
 use moodle_url;
@@ -39,6 +40,9 @@ use templatable;
  * Check button; graded quizzes and quizzes marked all at once have a Submit all and finish
  * button. A practice attempt can be started again at any time. Once an attempt is submitted,
  * the learner sees it marked, with their grade, and can start a new attempt if they have any left.
+ *
+ * A graded quiz with a password has a password box by its Start button. An attempt in progress that
+ * was not unlocked with the password in this session shows a password box instead of its questions.
  *
  * A quiz shown on its own page appears in the chapter as a short card with a link to quiz.php,
  * which shows the full quiz.
@@ -119,6 +123,11 @@ class practice_quiz implements renderable, templatable {
         }
 
         $attempt = $manager->get_current($quiz->id, $this->userid);
+        if ($attempt && !quiz_password::can_continue($quiz, (int) $attempt->id)) {
+            // Nothing of the attempt is shown until the password is entered again.
+            $data['locked'] = ['attemptid' => $attempt->id];
+            return $data;
+        }
         if ($attempt) {
             $data['attempt'] = $this->export_attempt($manager, $attempt, false, $count);
             // A practice attempt at a closed quiz cannot be restarted.
@@ -155,7 +164,12 @@ class practice_quiz implements renderable, templatable {
             if ($graded && !empty($quiz->timelimit)) {
                 $intro = trim($intro . ' ' . get_string('timelimitintro', 'mod_interactivebook', format_time($quiz->timelimit)));
             }
-            $data['start'] = ['label' => $label, 'intro' => $intro, 'primary' => !$last];
+            $data['start'] = [
+                'label' => $label,
+                'intro' => $intro,
+                'primary' => !$last,
+                'passwordrequired' => quiz_password::is_required($quiz),
+            ];
         }
         return $data;
     }

@@ -35,7 +35,9 @@
       if any, and reviewhidden if the review options hide the answers.
     * noquestions - True if the quiz has no questions to try.
     * noattemptsleft - True if the learner has used all their attempts.
-    * start - The start button: label, intro, primary.
+    * start - The start button: label, intro, primary, and passwordrequired if the learner must enter
+      the quiz password to start.
+    * locked - An attempt in progress that needs the quiz password before it is shown: attemptid.
     * open - For a quiz on its own page, shown in the chapter: url of the page. Nothing below the
       grade information is shown.
 
@@ -184,6 +186,21 @@
         {{#noattemptsleft}}
         <p class="mb-0">{{#str}} noattemptsleft, mod_interactivebook {{/str}}</p>
         {{/noattemptsleft}}
+        {{#locked}}
+        <p>{{#str}} quizpasswordcontinue, mod_interactivebook {{/str}}</p>
+        <form method="post" action="{{actionurl}}" class="mod_interactivebook-password">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="id" value="{{cmid}}">
+            <input type="hidden" name="attemptid" value="{{attemptid}}">
+            <input type="hidden" name="action" value="unlock">
+            <div class="mb-3">
+                <label class="form-label" for="mod_interactivebook-password-{{itemid}}">{{#str}} quizpasswordlabel, mod_interactivebook {{/str}}</label>
+                <input type="password" class="form-control w-auto" name="quizpassword" id="mod_interactivebook-password-{{itemid}}"
+                    autocomplete="off" required>
+            </div>
+            <button type="submit" class="btn btn-primary">{{#str}} continueattempt, mod_interactivebook {{/str}}</button>
+        </form>
+        {{/locked}}
         {{#start}}
         {{#intro}}<p>{{intro}}</p>{{/intro}}
         <form method="post" action="{{actionurl}}">
@@ -191,6 +208,14 @@
             <input type="hidden" name="id" value="{{cmid}}">
             <input type="hidden" name="itemid" value="{{itemid}}">
             <input type="hidden" name="action" value="start">
+            {{#passwordrequired}}
+            <p>{{#str}} quizpasswordintro, mod_interactivebook {{/str}}</p>
+            <div class="mb-3">
+                <label class="form-label" for="mod_interactivebook-password-{{itemid}}">{{#str}} quizpasswordlabel, mod_interactivebook {{/str}}</label>
+                <input type="password" class="form-control w-auto" name="quizpassword" id="mod_interactivebook-password-{{itemid}}"
+                    autocomplete="off" required>
+            </div>
+            {{/passwordrequired}}
             <button type="submit" class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-secondary{{/primary}}">{{label}}</button>
         </form>
         {{/start}}
