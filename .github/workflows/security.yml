@@ -6,9 +6,10 @@ name: Security scans
 #   data_submitted() to SQL and HTML output.
 # - ZAP: attacks the plugin's pages on a throwaway Moodle site, as a teacher and as a learner.
 
-# Manual runs only (Actions tab > Run workflow), to save GitHub Actions minutes.
-# Tests and scans are run before each pull request instead.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 jobs:
