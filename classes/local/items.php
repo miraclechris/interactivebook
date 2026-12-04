@@ -535,6 +535,7 @@ class items {
             'grading' => $quiz->graded ? $this->describe_quiz_grading($quiz) : '',
             'standalone' => !empty($quiz->standalone),
             'passwordrequired' => quiz_password::is_required($quiz),
+            'sebrequired' => seb::is_required($quiz),
             'timing' => implode(' ', quizzes::describe_timing($quiz)),
             'questions' => $questions,
             'hasquestions' => !empty($questions),

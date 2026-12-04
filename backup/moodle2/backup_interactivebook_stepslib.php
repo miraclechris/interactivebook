@@ -50,7 +50,7 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
         $quiz = new backup_nested_element('quiz', ['id'], [
             'name', 'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'itemnumber', 'standalone',
             'timeopen', 'timeclose', 'timelimit', 'shufflequestions', 'shuffleanswers', 'reviewafter', 'reviewclosed',
-            'reviewduring', 'reviewimmediately', 'password',
+            'reviewduring', 'reviewimmediately', 'password', 'sebmode', 'sebconfigkey', 'sebbrowserkeys', 'sebdownloadlink',
             'timecreated', 'timemodified',
         ]);
         $feedbacks = new backup_nested_element('overallfeedbacks');
@@ -116,6 +116,7 @@ class backup_interactivebook_activity_structure_step extends backup_questions_ac
 
         $book->annotate_files('mod_interactivebook', 'intro', null);
         $item->annotate_files('mod_interactivebook', 'item', 'id');
+        $quiz->annotate_files('mod_interactivebook', 'sebconfigfile', 'id');
 
         return $this->prepare_activity_structure($book);
     }

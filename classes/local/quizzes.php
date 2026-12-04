@@ -47,7 +47,7 @@ class quizzes {
     public const SETTINGS = [
         'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone', 'timeopen', 'timeclose', 'timelimit',
         'shufflequestions', 'shuffleanswers', 'reviewduring', 'reviewimmediately', 'reviewafter', 'reviewclosed',
-        'password',
+        'password', 'sebmode', 'sebbrowserkeys', 'sebdownloadlink',
     ];
 
     /** @var string The question area used in question_references. */
@@ -188,8 +188,13 @@ class quizzes {
                 'reviewafter' => review_options::ALL,
                 'reviewclosed' => review_options::ALL,
                 'password' => '',
+                'sebmode' => seb::MODE_NO,
+                'sebconfigkey' => '',
+                'sebbrowserkeys' => '',
+                'sebdownloadlink' => 1,
             ];
         }
+        $oldsebmode = (int) ($quiz->sebmode ?? seb::MODE_NO);
         $quiz->name = $formdata->name;
         foreach (self::SETTINGS as $field) {
             if (isset($formdata->$field)) {
@@ -218,11 +223,29 @@ class quizzes {
         if (\core_text::strlen($quiz->password) > quiz_password::MAXLENGTH) {
             throw new \moodle_exception('errorpasswordlength', 'mod_interactivebook');
         }
+        $quiz->sebmode = (int) $quiz->sebmode;
+        if (!array_key_exists($quiz->sebmode, seb::get_modes($oldsebmode))) {
+            throw new \moodle_exception('errorsebmode', 'mod_interactivebook');
+        }
+        $quiz->sebbrowserkeys = implode("\n", seb::parse_browser_keys((string) ($quiz->sebbrowserkeys ?? '')));
+        $quiz->sebdownloadlink = empty($quiz->sebdownloadlink) ? 0 : 1;
+        if (seb::is_required($quiz) && !$quiz->standalone) {
+            // Safe Exam Browser locks down the whole browser, so the quiz needs a page of its own.
+            throw new \moodle_exception('errorsebstandalone', 'mod_interactivebook');
+        }
         $quiz->timemodified = $now;
         if (empty($quiz->id)) {
             $quiz->id = $DB->insert_record(self::TABLE, $quiz);
         } else {
             $DB->update_record(self::TABLE, $quiz);
+        }
+        if (isset($formdata->sebconfigfile) || isset($formdata->sebconfigxml)) {
+            $draftitemid = isset($formdata->sebconfigfile) ? (int) $formdata->sebconfigfile : null;
+            $quiz->sebconfigkey = seb::save_config($this->context, (int) $quiz->id, $draftitemid, $formdata->sebconfigxml ?? null);
+            $DB->set_field(self::TABLE, 'sebconfigkey', $quiz->sebconfigkey, ['id' => $quiz->id]);
+        }
+        if (seb::is_required($quiz) && (int) $quiz->sebmode === seb::MODE_UPLOAD && (string) $quiz->sebconfigkey === '') {
+            throw new \moodle_exception('errorsebconfigmissing', 'mod_interactivebook');
         }
 
         (new grading($this->book, $this->context))->sync_item($quiz);
@@ -511,6 +534,7 @@ class quizzes {
         (new grading($this->book, $this->context))->delete_item($quiz);
         feedback::delete_for_quizzes([$quiz->id]);
         overrides::delete_for_quizzes([$quiz->id]);
+        seb::delete_config($this->context, (int) $quiz->id);
         $this->delete_references(array_keys($this->get_slot_ids($quiz->id)));
         $DB->delete_records(self::SLOTS, ['quizid' => $quiz->id]);
         $DB->delete_records(self::TABLE, ['id' => $quiz->id]);

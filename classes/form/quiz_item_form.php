@@ -110,6 +110,37 @@ class quiz_item_form extends \moodleform {
         $mform->setType('password', PARAM_RAW);
         $mform->addHelpButton('password', 'quizpassword', 'mod_interactivebook');
         $mform->hideIf('password', 'graded', 'eq', 0);
+
+        // Safe Exam Browser, as in the core Quiz's quizaccess_seb, for quizzes on their own page.
+        $sebmodes = \mod_interactivebook\local\seb::get_modes((int) ($this->_customdata['sebmode'] ?? 0));
+        $mform->addElement('select', 'sebmode', get_string('sebmode', 'mod_interactivebook'), $sebmodes);
+        $mform->addHelpButton('sebmode', 'sebmode', 'mod_interactivebook');
+        $mform->setDefault('sebmode', \mod_interactivebook\local\seb::MODE_NO);
+        $mform->hideIf('sebmode', 'graded', 'eq', 0);
+        $mform->addElement(
+            'filemanager',
+            'sebconfigfile',
+            get_string('sebconfigfile', 'mod_interactivebook'),
+            null,
+            \mod_interactivebook\local\seb::file_options()
+        );
+        $mform->addHelpButton('sebconfigfile', 'sebconfigfile', 'mod_interactivebook');
+        $mform->hideIf('sebconfigfile', 'graded', 'eq', 0);
+        $mform->hideIf('sebconfigfile', 'sebmode', 'neq', \mod_interactivebook\local\seb::MODE_UPLOAD);
+        $mform->addElement('textarea', 'sebbrowserkeys', get_string('sebbrowserkeys', 'mod_interactivebook'), [
+            'rows' => 3,
+            'cols' => 70,
+        ]);
+        $mform->setType('sebbrowserkeys', PARAM_RAW_TRIMMED);
+        $mform->addHelpButton('sebbrowserkeys', 'sebbrowserkeys', 'mod_interactivebook');
+        $mform->hideIf('sebbrowserkeys', 'graded', 'eq', 0);
+        $mform->hideIf('sebbrowserkeys', 'sebmode', 'eq', \mod_interactivebook\local\seb::MODE_NO);
+        $mform->addElement('advcheckbox', 'sebdownloadlink', get_string('sebdownloadlink', 'mod_interactivebook'));
+        $mform->addHelpButton('sebdownloadlink', 'sebdownloadlink', 'mod_interactivebook');
+        $mform->setDefault('sebdownloadlink', 1);
+        $mform->hideIf('sebdownloadlink', 'graded', 'eq', 0);
+        $mform->hideIf('sebdownloadlink', 'sebmode', 'eq', \mod_interactivebook\local\seb::MODE_NO);
+
         $mform->addElement('static', 'restrictionspractice', '', get_string('extrarestrictions_practice', 'mod_interactivebook'));
         $mform->hideIf('restrictionspractice', 'graded', 'eq', 1);
 
@@ -264,8 +295,53 @@ class quiz_item_form extends \moodleform {
         if (\core_text::strlen((string) ($data['password'] ?? '')) > \mod_interactivebook\local\quiz_password::MAXLENGTH) {
             $errors['password'] = get_string('errorpasswordlength', 'mod_interactivebook');
         }
+        $errors += $this->validate_seb($data);
         if (!empty($data['timelimit']) && $data['timelimit'] < 0) {
             $errors['timelimit'] = get_string('errortimelimit', 'mod_interactivebook');
+        }
+        return $errors;
+    }
+
+    /**
+     * Checks the Safe Exam Browser settings of a graded quiz.
+     *
+     * @param array $data Submitted data.
+     * @return array Errors keyed by field name.
+     */
+    protected function validate_seb(array $data): array {
+        global $USER;
+        $seb = \mod_interactivebook\local\seb::class;
+        $mode = (int) ($data['sebmode'] ?? $seb::MODE_NO);
+        if (empty($data['graded']) || $mode === $seb::MODE_NO) {
+            return [];
+        }
+        $errors = [];
+        if (empty($data['standalone'])) {
+            $errors['sebmode'] = get_string('errorsebstandalone', 'mod_interactivebook');
+        }
+        try {
+            $seb::parse_browser_keys((string) ($data['sebbrowserkeys'] ?? ''));
+        } catch (\moodle_exception $e) {
+            $errors['sebbrowserkeys'] = $e->getMessage();
+        }
+        if ($mode === $seb::MODE_UPLOAD) {
+            $files = get_file_storage()->get_area_files(
+                \context_user::instance($USER->id)->id,
+                'user',
+                'draft',
+                (int) ($data['sebconfigfile'] ?? 0),
+                'id',
+                false
+            );
+            if (!$files) {
+                $errors['sebconfigfile'] = get_string('errorsebconfigmissing', 'mod_interactivebook');
+            } else {
+                try {
+                    $seb::generate_config_key(reset($files)->get_content());
+                } catch (\moodle_exception $e) {
+                    $errors['sebconfigfile'] = $e->getMessage();
+                }
+            }
         }
         return $errors;
     }

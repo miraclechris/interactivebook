@@ -82,6 +82,10 @@
         <FIELD NAME="reviewduring" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="190" SEQUENCE="false" COMMENT="What learners see while answering a graded attempt, with behaviours that mark questions straight away: review_options flags"/>
         <FIELD NAME="reviewimmediately" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="255" SEQUENCE="false" COMMENT="What learners see of a graded attempt for two minutes after submitting it: review_options flags"/>
         <FIELD NAME="password" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="The password learners must enter to attempt a graded quiz, or empty for none"/>
+        <FIELD NAME="sebmode" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Safe Exam Browser for a graded quiz: 0 no, 3 uploaded configuration, 4 learners' own SEB set up"/>
+        <FIELD NAME="sebconfigkey" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="The Config Key of the uploaded SEB configuration file, or empty"/>
+        <FIELD NAME="sebbrowserkeys" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Allowed SEB Browser Exam Keys, one per line, or empty for any"/>
+        <FIELD NAME="sebdownloadlink" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 to show learners a link to download Safe Exam Browser"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

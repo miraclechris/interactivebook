@@ -23,7 +23,8 @@
  *
  * A graded quiz with a password needs it to start an attempt, sent as quizpassword with the
  * start button. The attempt is then unlocked for this session; in another session, it must be
- * unlocked with the password again before its answers can be saved.
+ * unlocked with the password again before its answers can be saved. A quiz that needs Safe Exam
+ * Browser only takes requests that pass its SEB checks.
  *
  * @package    mod_interactivebook
  * @copyright  2026 miraclechris
@@ -38,6 +39,7 @@ use mod_interactivebook\local\items;
 use mod_interactivebook\local\overrides;
 use mod_interactivebook\local\quiz_password;
 use mod_interactivebook\local\quizzes;
+use mod_interactivebook\local\seb;
 
 $id = required_param('id', PARAM_INT);                 // Course module id.
 $action = required_param('action', PARAM_ALPHA);       // One of start, restart, process or unlock.
@@ -87,6 +89,11 @@ $returnurl->set_anchor('mod_interactivebook-quiz-' . $quiz->itemid);
 
 // The learner's own dates, attempts and password, if they have overrides.
 $quiz = (new overrides($book, $context))->apply($quiz, (int) $USER->id);
+// A quiz that needs Safe Exam Browser takes answers only from SEB, checked as on the quiz's own page.
+if (seb::check_access($quiz, $context) !== null) {
+    $message = get_string('sebrequired_notseb', 'mod_interactivebook');
+    redirect($returnurl, $message, null, \core\output\notification::NOTIFY_WARNING);
+}
 $passwordwrong = function () use ($returnurl): void {
     redirect($returnurl, get_string('quizpassworderror', 'mod_interactivebook'), null, \core\output\notification::NOTIFY_ERROR);
 };
@@ -112,6 +119,8 @@ if ($action === 'process' || $action === 'unlock') {
         if (optional_param('finish', '', PARAM_RAW) !== '') {
             $attempts->submit($attempt);
             quiz_password::lock((int) $attempt->id);
+            // As in the core Quiz, the next visit is checked for SEB again.
+            seb::clear_session_access((int) $quiz->id);
             redirect($returnurl);
         }
         $attempts->process($attempt);
