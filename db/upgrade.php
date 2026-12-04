@@ -324,7 +324,7 @@ function xmldb_interactivebook_upgrade($oldversion) {
     if ($oldversion < 2026121900) {
         // A password to attempt a graded quiz, for the quiz and in overrides, as in the core Quiz.
         $table = new xmldb_table('interactivebook_quizzes');
-        $field = new xmldb_field('password', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, '', 'reviewimmediately');
+        $field = new xmldb_field('password', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null, 'reviewimmediately');
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
         }
@@ -342,7 +342,7 @@ function xmldb_interactivebook_upgrade($oldversion) {
         $table = new xmldb_table('interactivebook_quizzes');
         $fields = [
             new xmldb_field('sebmode', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0', 'password'),
-            new xmldb_field('sebconfigkey', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL, null, '', 'sebmode'),
+            new xmldb_field('sebconfigkey', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL, null, null, 'sebmode'),
             new xmldb_field('sebbrowserkeys', XMLDB_TYPE_TEXT, null, null, null, null, null, 'sebconfigkey'),
             new xmldb_field('sebdownloadlink', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', 'sebbrowserkeys'),
         ];
