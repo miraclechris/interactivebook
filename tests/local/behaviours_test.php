@@ -116,6 +116,8 @@ final class behaviours_test extends \advanced_testcase {
 
     public function test_a_disabled_behaviour_is_offered_only_to_quizzes_that_use_it(): void {
         set_config('disabledbehaviours', 'adaptive', 'question');
+        // The question bank keeps its settings for the whole request.
+        (new \ReflectionProperty(\question_bank::class, 'questionconfig'))->setValue(null, null);
         $this->assertArrayNotHasKey('adaptive', attempts::get_behaviour_options());
         $this->assertArrayHasKey('adaptive', attempts::get_behaviour_options('adaptive'));
     }
@@ -181,14 +183,14 @@ final class behaviours_test extends \advanced_testcase {
         $quiz = $this->create_quiz(['behaviour' => 'deferredcbm', 'graded' => 1]);
         $manager = new attempts($this->book, $this->context);
         $attempt = $manager->start($quiz->id, $this->student->id);
-        // Both right, one sure and one not sure.
+        // Both right, one sure and one not sure. As in the core Quiz, CBM gives three times the marks
+        // for a right answer given with high certainty, so a CBM result can be over 100%.
         $post = $manager->load_usage($attempt)->prepare_simulated_post_data([
             1 => ['answer' => 1, '-certainty' => 3],
             2 => ['answer' => 1, '-certainty' => 1],
         ]);
         $manager->submit($attempt, $post);
-        $this->assertLessThan(1.0, (float) $attempt->fraction);
-        $this->assertGreaterThan(0.5, (float) $attempt->fraction);
+        $this->assertEqualsWithDelta((3 + 1) / 2, (float) $attempt->fraction, 0.0001);
     }
 
     public function test_review_options_during_the_attempt_apply_to_graded_attempts(): void {

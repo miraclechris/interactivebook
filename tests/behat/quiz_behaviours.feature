@@ -58,6 +58,7 @@ Feature: Teachers choose how quiz questions behave and what learners see while a
     # Immediately after submitting, everything is shown by default.
     And I should see "This is the right answer."
 
+  @javascript
   Scenario: A teacher sets the review options for each time
     Given the following "mod_interactivebook > quizzes" exist:
       | book         | chapter | name       | questions  | graded | behaviour        |
