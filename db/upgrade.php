@@ -296,5 +296,30 @@ function xmldb_interactivebook_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121500, 'interactivebook');
     }
 
+    if ($oldversion < 2026121800) {
+        // Review options as in the core Quiz: during the attempt and immediately after it, and maximum marks.
+        $table = new xmldb_table('interactivebook_quizzes');
+        foreach (['reviewafter' => 'shuffleanswers', 'reviewclosed' => 'reviewafter'] as $name => $previous) {
+            $field = new xmldb_field($name, XMLDB_TYPE_INTEGER, '6', null, XMLDB_NOTNULL, null, '255', $previous);
+            $dbman->change_field_default($table, $field);
+        }
+        $fields = [
+            new xmldb_field('reviewduring', XMLDB_TYPE_INTEGER, '6', null, XMLDB_NOTNULL, null, '190', 'reviewclosed'),
+            new xmldb_field('reviewimmediately', XMLDB_TYPE_INTEGER, '6', null, XMLDB_NOTNULL, null, '255', 'reviewduring'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        // Maximum marks were always shown before, so they stay shown. Immediately after submitting
+        // shows what was shown after submitting, and during the attempt everything was shown.
+        $DB->execute("UPDATE {interactivebook_quizzes} SET reviewafter = reviewafter + 128 WHERE reviewafter < 128");
+        $DB->execute("UPDATE {interactivebook_quizzes} SET reviewclosed = reviewclosed + 128 WHERE reviewclosed < 128");
+        $DB->execute("UPDATE {interactivebook_quizzes} SET reviewimmediately = reviewafter, reviewduring = 190");
+
+        upgrade_mod_savepoint(true, 2026121800, 'interactivebook');
+    }
+
     return true;
 }

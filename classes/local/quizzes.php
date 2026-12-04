@@ -46,7 +46,7 @@ class quizzes {
     /** @var string[] The settings a teacher sets in the quiz form, besides its name. */
     public const SETTINGS = [
         'graded', 'behaviour', 'grade', 'maxattempts', 'grademethod', 'standalone', 'timeopen', 'timeclose', 'timelimit',
-        'shufflequestions', 'shuffleanswers', 'reviewafter', 'reviewclosed',
+        'shufflequestions', 'shuffleanswers', 'reviewduring', 'reviewimmediately', 'reviewafter', 'reviewclosed',
     ];
 
     /** @var string The question area used in question_references. */
@@ -182,6 +182,8 @@ class quizzes {
                 'timelimit' => 0,
                 'shufflequestions' => 0,
                 'shuffleanswers' => 1,
+                'reviewduring' => review_options::DURING_FLAGS,
+                'reviewimmediately' => review_options::ALL,
                 'reviewafter' => review_options::ALL,
                 'reviewclosed' => review_options::ALL,
             ];
@@ -192,12 +194,12 @@ class quizzes {
                 $quiz->$field = $formdata->$field;
             }
         }
-        foreach (['reviewafter', 'reviewclosed'] as $field) {
+        foreach (review_options::get_times() as $field) {
             $quiz->$field = is_array($quiz->$field) ? review_options::from_form($quiz->$field) : (int) $quiz->$field;
-            $quiz->$field &= review_options::ALL;
+            $quiz->$field &= $field === review_options::DURING ? review_options::DURING_FLAGS : review_options::ALL;
         }
-        if (!in_array($quiz->behaviour, attempts::BEHAVIOURS, true)) {
-            throw new \coding_exception('Unknown question behaviour ' . $quiz->behaviour);
+        if (!attempts::is_behaviour_installed((string) $quiz->behaviour)) {
+            throw new \moodle_exception('errorunknownbehaviour', 'mod_interactivebook');
         }
         $quiz->graded = empty($quiz->graded) ? 0 : 1;
         $quiz->standalone = empty($quiz->standalone) ? 0 : 1;

@@ -66,7 +66,7 @@
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="graded" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 if the quiz has a gradebook item, 0 for practice"/>
-        <FIELD NAME="behaviour" TYPE="char" LENGTH="32" NOTNULL="true" DEFAULT="interactive" SEQUENCE="false" COMMENT="Question behaviour: interactive or deferredfeedback"/>
+        <FIELD NAME="behaviour" TYPE="char" LENGTH="32" NOTNULL="true" DEFAULT="interactive" SEQUENCE="false" COMMENT="Question behaviour: the name of an archetypal qbehaviour plugin, such as interactive or deferredfeedback"/>
         <FIELD NAME="grade" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="10" SEQUENCE="false" DECIMALS="5" COMMENT="Maximum grade of a graded quiz"/>
         <FIELD NAME="maxattempts" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Attempts allowed at a graded quiz, 0 for unlimited"/>
         <FIELD NAME="grademethod" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 highest, 2 average, 3 first, 4 last attempt"/>
@@ -77,8 +77,10 @@
         <FIELD NAME="timelimit" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Seconds a graded attempt may last, or 0 for no limit"/>
         <FIELD NAME="shufflequestions" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 to put the questions in a different order in each attempt"/>
         <FIELD NAME="shuffleanswers" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 to let questions that can shuffle their choices do so"/>
-        <FIELD NAME="reviewafter" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="127" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt until the quiz closes: review_options flags"/>
-        <FIELD NAME="reviewclosed" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="127" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt after the quiz closes: review_options flags"/>
+        <FIELD NAME="reviewafter" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="255" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt from two minutes after submitting until the quiz closes: review_options flags"/>
+        <FIELD NAME="reviewclosed" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="255" SEQUENCE="false" COMMENT="What learners see of a submitted graded attempt after the quiz closes: review_options flags"/>
+        <FIELD NAME="reviewduring" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="190" SEQUENCE="false" COMMENT="What learners see while answering a graded attempt, with behaviours that mark questions straight away: review_options flags"/>
+        <FIELD NAME="reviewimmediately" TYPE="int" LENGTH="6" NOTNULL="true" DEFAULT="255" SEQUENCE="false" COMMENT="What learners see of a graded attempt for two minutes after submitting it: review_options flags"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

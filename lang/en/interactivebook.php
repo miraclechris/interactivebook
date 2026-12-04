@@ -79,6 +79,7 @@ $string['errorgradepass'] = 'The grade to pass must be from 0 to the maximum gra
 $string['errorgradepositive'] = 'Enter a maximum grade above 0.';
 $string['errorgradeupdate'] = 'The gradebook could not be updated.';
 $string['errortimelimit'] = 'Enter a time limit of 0 or more.';
+$string['errorunknownbehaviour'] = 'That question behaviour is not installed on this site.';
 $string['eventattemptregraded'] = 'Quiz attempt regraded';
 $string['eventattemptreviewed'] = 'Quiz attempt reviewed';
 $string['eventchaptercreated'] = 'Chapter created';
@@ -228,12 +229,16 @@ $string['questionsadded'] = 'Questions added: {$a}';
 $string['questionsinquiz'] = 'Questions in this quiz';
 $string['quiz'] = 'Quiz';
 $string['quizattempt'] = 'Attempt {$a}';
-$string['quizbehaviour'] = 'How questions are marked';
-$string['quizbehaviour_help'] = 'One at a time: each question has a Check button, and learners see whether they are right straight away. In a graded quiz, a learner who gets a question wrong can try again for fewer marks, if the question allows it.
+$string['quizbehaviour'] = 'How questions behave';
+$string['quizbehaviour_help'] = 'The same question behaviours as the core Quiz, from those installed on the site:
 
-All at once: learners answer every question, then submit, and only then see their marks and feedback.';
-$string['quizbehaviourdeferred'] = 'All at once, when the learner submits';
-$string['quizbehaviourinteractive'] = 'One at a time, with a Check button';
+* Deferred feedback: learners answer every question, then submit, and only then see their marks and feedback.
+* Immediate feedback: each question has a Check button, and learners see whether they are right straight away. They cannot change an answer once checked.
+* Interactive with multiple tries: as immediate feedback, but a learner who gets a question wrong can try again for fewer marks, with hints if the question has them.
+* Adaptive mode: learners can try each question again and again, losing marks for each wrong try.
+* The certainty-based marking (CBM) variants also ask learners how sure they are, and give more marks for being right and sure, and fewer for being wrong and sure.
+
+Learners who have started an attempt keep the behaviour it started with.';
 $string['quizchanged'] = 'Your teacher has changed this quiz since you started. Start again to get the latest questions.';
 $string['quizclose'] = 'Close the quiz';
 $string['quizclose_help'] = 'After this time learners cannot start the quiz, and any attempt in progress is submitted with the answers saved so far. Learners can still see their past attempts.';
@@ -275,18 +280,23 @@ $string['regradeoldmark'] = 'Old mark';
 $string['removequestionx'] = 'Remove question {$a}';
 $string['reports'] = 'Quiz reports';
 $string['resetattempts'] = 'Delete all quiz attempts';
-$string['reviewafter'] = 'After submitting';
-$string['reviewafter_help'] = 'What learners see of a graded attempt once they have submitted it, until the quiz closes. If the quiz has no close date, this applies at all times.';
+$string['reviewafter'] = 'Later, while the quiz is still open';
+$string['reviewafter_help'] = 'What learners see of a graded attempt from two minutes after they submit it until the quiz closes. If the quiz has no close date, this applies from then on.';
 $string['reviewattempt'] = 'Review attempt';
 $string['reviewattemptflag'] = 'Their answers';
 $string['reviewclosed'] = 'After the quiz closes';
 $string['reviewclosed_help'] = 'What learners see of a graded attempt after the quiz close date has passed. Only used if the quiz has a close date.';
 $string['reviewcorrectness'] = 'Whether correct';
+$string['reviewduring'] = 'During the attempt';
+$string['reviewduring_help'] = 'What learners see while answering a graded attempt. Only behaviours that mark each question before the attempt is submitted, such as interactive with multiple tries or immediate feedback, can show anything more than the questions.';
 $string['reviewgeneralfeedback'] = 'General feedback';
 $string['reviewhidden'] = 'Your answers are not shown after submitting.';
+$string['reviewimmediately'] = 'Immediately after the attempt';
+$string['reviewimmediately_help'] = 'What learners see of a graded attempt in the two minutes after they submit it.';
 $string['reviewmarks'] = 'Marks';
+$string['reviewmaxmarks'] = 'Maximum marks';
 $string['reviewoptions'] = 'Review options';
-$string['reviewoptions_desc'] = 'What learners see of their graded attempts once submitted. Practice quizzes always show everything. Teachers always see everything in the quiz reports.';
+$string['reviewoptions_desc'] = 'What learners see of their graded attempts, as in the core Quiz. Practice quizzes always show everything. Teachers always see everything in the quiz reports.';
 $string['reviewoverallfeedback'] = 'Overall feedback';
 $string['reviewrightanswer'] = 'Right answer';
 $string['reviewspecificfeedback'] = 'Specific feedback and teacher comments';
